@@ -1,7 +1,7 @@
-# Editorial Info page modal (<dialog>) for eBird Atlas:
+# Info page modal (<dialog>) for eBird Atlas:
 # - Thanks and explains eBird as a citizen science project with links
-# - Credits Gemini 4 Neon in Antigravity
-# - Lists formal citations for the direct R packages used by the app
+# - Credits Gemini 4 Neon in Antigravity and Posit Connect Cloud hosting
+# - Lists formal citations for the nine R packages that eBird Atlas imports
 
 library(htmltools)
 
@@ -17,63 +17,63 @@ get_package_citations <- function() {
     list(
       pkg      = "shiny",
       fallback = "1.14.0",
-      role     = "Reactive web application runtime",
+      role     = "Runs the interactive web app and server logic",
       citation = "Chang W, Cheng J, Allaire J, Sievert C, Schloerke B, Aden-Buie G, Xie Y, Allen J, McPherson J, Dipert A, Borges B (2026). shiny: Web Application Framework for R.",
       url      = "https://shiny.posit.co/"
     ),
     list(
       pkg      = "bslib",
       fallback = "0.12.0",
-      role     = "Bootstrap 5 theming and web font loading",
+      role     = "Handles page styling and loads web fonts",
       citation = "Sievert C, Cheng J, Aden-Buie G (2026). bslib: Custom 'Bootstrap' 'Sass' Themes for 'shiny' and 'rmarkdown'.",
       url      = "https://rstudio.github.io/bslib/"
     ),
     list(
       pkg      = "mapgl",
       fallback = "0.5.2",
-      role     = "MapLibre GL JS WebGL canvas, circle layers, and proxy updates",
+      role     = "Draws the interactive WebGL map and sighting circles",
       citation = "Walker K (2026). mapgl: Interactive Maps with 'Mapbox GL JS' and 'MapLibre GL JS'. doi:10.32614/CRAN.package.mapgl.",
       url      = "https://walker-data.com/mapgl/"
     ),
     list(
       pkg      = "sf",
       fallback = "1.1-3",
-      role     = "EPSG:4326 spatial point geometry for sighting coordinates",
+      role     = "Converts sighting latitude and longitude into map points",
       citation = "Pebesma E (2018). Simple Features for R: Standardized Support for Spatial Vector Data. The R Journal, 10(1), 439-446. doi:10.32614/RJ-2018-009. Pebesma E, Bivand R (2023). Spatial Data Science: With applications in R. Chapman and Hall/CRC.",
       url      = "https://r-spatial.github.io/sf/"
     ),
     list(
       pkg      = "dplyr",
       fallback = "1.2.1",
-      role     = "Taxonomy ranking, deduplication, and sighting filtering",
+      role     = "Ranks search matches, removes duplicates, and filters sightings",
       citation = "Wickham H, François R, Henry L, Müller K, Vaughan D (2026). dplyr: A Grammar of Data Manipulation. doi:10.32614/CRAN.package.dplyr.",
       url      = "https://dplyr.tidyverse.org/"
     ),
     list(
       pkg      = "tibble",
       fallback = "3.3.1",
-      role     = "Typed data frames for taxonomy and sighting records",
+      role     = "Stores species and sighting tables with consistent column types",
       citation = "Müller K, Wickham H (2026). tibble: Simple Data Frames. doi:10.32614/CRAN.package.tibble.",
       url      = "https://tibble.tidyverse.org/"
     ),
     list(
       pkg      = "lubridate",
       fallback = "1.9.5",
-      role     = "Observation timestamp parsing",
+      role     = "Parses sighting dates and times",
       citation = "Grolemund G, Wickham H (2011). Dates and Times Made Easy with lubridate. Journal of Statistical Software, 40(3), 1-25.",
       url      = "https://lubridate.tidyverse.org/"
     ),
     list(
       pkg      = "htmltools",
       fallback = "0.5.9",
-      role     = "HTML composition and XSS-safe escaping in sighting placards",
+      role     = "Builds HTML elements and escapes text in map tooltips and popups",
       citation = "Cheng J, Sievert C, Schloerke B, Chang W, Xie Y, Allen J (2025). htmltools: Tools for HTML. doi:10.32614/CRAN.package.htmltools.",
       url      = "https://rstudio.github.io/htmltools/"
     ),
     list(
       pkg      = "httr2",
       fallback = "1.3.0",
-      role     = "HTTP client for eBird API v2, iNaturalist, and Wikipedia requests",
+      role     = "Requests data from the eBird, iNaturalist, and Wikipedia APIs",
       citation = "Wickham H (2026). httr2: Perform HTTP Requests and Process the Responses.",
       url      = "https://httr2.r-lib.org/"
     )
@@ -158,15 +158,15 @@ build_info_dialog <- function() {
         class = "info-body",
         div(
           class = "info-hero",
-          span(class = "info-kicker", "About & Provenance"),
+          span(class = "info-kicker", "About"),
           tags$h1(id = "info_dialog_title", class = "specimen-title", "eBird Atlas"),
           tags$p(
             class = "info-lead",
-            "An editorial field atlas for confirming official eBird species IDs and exploring the last 1–30 days of Georgia and neighboring-state bird sightings."
+            "Search for a bird, confirm its official eBird species ID, and view the last 1–30 days of sightings in Georgia and five neighboring states."
           )
         ),
 
-        # Section 01: Gratitude for eBird and citizen science
+        # Section 01: Thanks and explanation of eBird citizen science
         tags$section(
           class = "info-section",
           `aria-labelledby` = "info_ebird_heading",
@@ -179,55 +179,53 @@ build_info_dialog <- function() {
             class = "info-section-content",
             tags$p(
               class = "info-copy",
-              "Every sighting mapped in eBird Atlas exists because of ",
+              "The Cornell Lab of Ornithology runs ",
               tags$strong("eBird", .noWS = "after"),
-              ", an extraordinary global citizen science project managed by the Cornell Lab of Ornithology. Every day, citizen scientists around the world submit checklists recording the birds they see and hear—along with location, date, count, and observer effort—while volunteer regional reviewers help verify notable sightings."
+              ", a global citizen science project that supplies every sighting in eBird Atlas. Each day, citizen scientists around the world submit checklists listing the species they identify—along with each sighting's location, date, count, and survey effort—while volunteer regional reviewers verify unusual sightings."
             ),
             tags$p(
               class = "info-copy",
-              "Together, those checklists form one of the largest biodiversity datasets on Earth, supporting migration research, conservation planning, habitat protection, and open field tools. We are deeply grateful to the citizen scientists, regional reviewers, and Cornell Lab of Ornithology team who keep this data open and trustworthy."
+              "Together, those checklists create one of the largest biodiversity datasets in the world. Scientists use this dataset to study migration, guide conservation work, and protect habitats. Public apps like eBird Atlas also use this dataset to show recent sightings. Thank you to the citizen scientists, regional reviewers, and Cornell Lab of Ornithology staff who submit checklists, review sightings, and keep the eBird dataset public."
             ),
             tags$p(
               class = "info-copy info-copy-muted",
-              "eBird Atlas queries live taxonomy, recent regional sightings (up to a 30-day lookback, latest sighting per unique location), and checklist details from the eBird API v2. Species photographs are matched by scientific name via the public iNaturalist API v1, with Wikipedia and Wikimedia Commons as fallback."
+              "eBird Atlas reads the species list, recent sightings from the last 1 to 30 days (the latest sighting at each location), and checklist details from the eBird API v2. To show species photos, eBird Atlas searches by scientific name through the public iNaturalist API v1 and uses Wikipedia and Wikimedia Commons when iNaturalist has no photo."
             ),
             div(class = "info-link-row", ebird_link_tags)
           )
         ),
 
-        # Section 02: Built with Gemini 4 Neon in Antigravity & hosted on Posit Connect Cloud
+        # Section 02: Gemini 4 Neon in Antigravity and Posit Connect Cloud hosting
         tags$section(
           class = "info-section",
           `aria-labelledby` = "info_build_heading",
           div(
             class = "info-section-label",
             span(class = "info-section-num", "02"),
-            tags$h2(id = "info_build_heading", class = "info-section-title", "How It Was Built")
+            tags$h2(id = "info_build_heading", class = "info-section-title", "Build & Hosting")
           ),
           div(
             class = "info-section-content",
             tags$p(
               class = "info-copy",
-              "eBird Atlas was designed and built with ",
+              "We built eBird Atlas with ",
               tags$strong("Gemini 4 Neon"),
               " in ",
               tags$strong("Antigravity", .noWS = "after"),
-              "—from the eBird API v2 integration, interactive MapLibre WebGL cartography, and sliding specimen photo aperture to the museum-catalog visual system and offline automated test suite."
+              "—including the eBird API connection, the interactive map, the photo panel, the page styling, and the automated tests."
             ),
             tags$p(
               class = "info-copy",
-              "eBird Atlas is hosted on ",
               tags$a(
                 href = "https://connect.posit.cloud",
                 target = "_blank",
                 rel = "noopener noreferrer",
                 class = "info-ext-link",
-                .noWS = "after",
                 "Posit Connect Cloud ↗"
               ),
-              ", deploying directly from this repository with reproducible R package management via ",
-              tags$code("renv.lock", .noWS = "after"),
-              "."
+              " hosts eBird Atlas directly from this code repository and uses ",
+              tags$code("renv.lock"),
+              " to install the exact same R package versions on every deployment."
             ),
             tags$dl(
               class = "info-meta-grid",
@@ -273,7 +271,7 @@ build_info_dialog <- function() {
             tags$h2(id = "info_packages_heading", class = "info-section-title", "R Packages Cited"),
             tags$p(
               class = "info-section-note",
-              "Direct R packages imported by eBird Atlas, with installed versions and formal citations."
+              "eBird Atlas imports these nine R packages directly. Each entry lists the installed version and formal citation."
             )
           ),
           div(
@@ -281,7 +279,7 @@ build_info_dialog <- function() {
             tags$ol(class = "citation-list", pkg_items),
             tags$p(
               class = "info-copy info-copy-muted info-r-credit",
-              "Built on ",
+              "eBird Atlas runs on ",
               tags$a(
                 href = "https://www.r-project.org/",
                 target = "_blank",
@@ -289,7 +287,7 @@ build_info_dialog <- function() {
                 class = "index-ext",
                 "R: A Language and Environment for Statistical Computing"
               ),
-              " (R Core Team). Cartography rendered with MapLibre GL JS over CARTO Positron and OpenStreetMap data."
+              " (R Core Team). MapLibre GL JS draws the maps using CARTO Positron map styles and OpenStreetMap data."
             )
           )
         )
