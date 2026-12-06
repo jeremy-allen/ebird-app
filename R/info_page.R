@@ -195,7 +195,7 @@ build_info_dialog <- function() {
           )
         ),
 
-        # Section 02: Built with Gemini 4 Neon in Antigravity
+        # Section 02: Built with Gemini 4 Neon in Antigravity & hosted on Posit Connect Cloud
         tags$section(
           class = "info-section",
           `aria-labelledby` = "info_build_heading",
@@ -214,6 +214,21 @@ build_info_dialog <- function() {
               tags$strong("Antigravity", .noWS = "after"),
               "—from the eBird API v2 integration, interactive MapLibre WebGL cartography, and sliding specimen photo aperture to the museum-catalog visual system and offline automated test suite."
             ),
+            tags$p(
+              class = "info-copy",
+              "eBird Atlas is hosted on ",
+              tags$a(
+                href = "https://connect.posit.cloud",
+                target = "_blank",
+                rel = "noopener noreferrer",
+                class = "info-ext-link",
+                .noWS = "after",
+                "Posit Connect Cloud ↗"
+              ),
+              ", deploying directly from this repository with reproducible R package management via ",
+              tags$code("renv.lock", .noWS = "after"),
+              "."
+            ),
             tags$dl(
               class = "info-meta-grid",
               div(
@@ -225,6 +240,19 @@ build_info_dialog <- function() {
                 class = "info-meta-cell",
                 tags$dt("Environment"),
                 tags$dd("Antigravity")
+              ),
+              div(
+                class = "info-meta-cell",
+                tags$dt("Hosting"),
+                tags$dd(
+                  tags$a(
+                    href = "https://connect.posit.cloud",
+                    target = "_blank",
+                    rel = "noopener noreferrer",
+                    class = "info-ext-link",
+                    "Posit Connect Cloud ↗"
+                  )
+                )
               ),
               div(
                 class = "info-meta-cell",
@@ -268,7 +296,7 @@ build_info_dialog <- function() {
       ),
       tags$footer(
         class = "info-footer",
-        span("eBird Atlas · Citizen science sightings via eBird API v2 · Built with Gemini 4 Neon in Antigravity"),
+        span("eBird Atlas · Citizen science sightings via eBird API v2 · Hosted on Posit Connect Cloud · Built with Gemini 4 Neon in Antigravity"),
         tags$form(
           method = "dialog",
           class = "info-close-form",

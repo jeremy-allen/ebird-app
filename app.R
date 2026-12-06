@@ -1354,6 +1354,14 @@ dialog.info-page::backdrop {
   font-weight: 500;
 }
 
+.info-copy code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.88em;
+  color: var(--ink);
+  background: transparent;
+  padding: 0;
+}
+
 .info-copy-muted {
   font-size: 13px;
   color: var(--ink-muted);
@@ -1383,11 +1391,17 @@ dialog.info-page::backdrop {
 
 .info-meta-grid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 16px 24px;
   margin: 22px 0 0 0;
   padding-top: 16px;
   border-top: 1px solid var(--rule);
+}
+
+@media (max-width: 900px) {
+  .info-meta-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
 @media (max-width: 640px) {

@@ -114,15 +114,17 @@ test_that("Info page dialog credits eBird citizen science, Gemini 4 Neon in Anti
   expect_match(dlg_text, "Cornell Lab of Ornithology", fixed = TRUE)
   expect_match(dlg_text, "Gemini 4 Neon", fixed = TRUE)
   expect_match(dlg_text, "Antigravity", fixed = TRUE)
+  expect_match(dlg_text, "Posit Connect Cloud", fixed = TRUE)
 
-  # Key eBird and partner links are present with safe external attributes
+  # Key eBird, hosting, and partner links are present with safe external attributes
   links <- xml2::xml_find_all(dlg, ".//a")
   hrefs <- xml2::xml_attr(links, "href")
   for (expected_url in c(
     "https://ebird.org",
     "https://ebird.org/about",
     "https://www.birds.cornell.edu",
-    "https://science.ebird.org"
+    "https://science.ebird.org",
+    "https://connect.posit.cloud"
   )) {
     expect_true(expected_url %in% hrefs, info = paste("Missing eBird link:", expected_url))
   }
