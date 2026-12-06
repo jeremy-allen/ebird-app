@@ -107,9 +107,10 @@ test_that("Info page dialog credits eBird citizen science, Gemini 4 Neon in Anti
   expect_gte(length(close_btns), 2L)
 
   expect_true(grepl("<strong>eBird</strong>,", html, fixed = TRUE))
-  expect_true(grepl("<strong>Antigravity</strong>—", html, fixed = TRUE))
+  expect_true(grepl("<strong>Antigravity</strong>.", html, fixed = TRUE))
 
   dlg_text <- xml2::xml_text(dlg)
+  expect_false(grepl("—", dlg_text, fixed = TRUE))
   expect_match(dlg_text, "citizen science", ignore.case = TRUE)
   expect_match(dlg_text, "Cornell Lab of Ornithology", fixed = TRUE)
   expect_match(dlg_text, "Gemini 4 Neon", fixed = TRUE)

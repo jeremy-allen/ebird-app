@@ -181,7 +181,7 @@ build_info_dialog <- function() {
               class = "info-copy",
               "The Cornell Lab of Ornithology runs ",
               tags$strong("eBird", .noWS = "after"),
-              ", a global citizen science project that supplies every sighting in eBird Atlas. Each day, citizen scientists around the world submit checklists listing the species they identify—along with each sighting's location, date, count, and survey effort—while volunteer regional reviewers verify unusual sightings."
+              ", a global citizen science project that supplies every sighting in eBird Atlas. Each day, citizen scientists around the world submit checklists recording the species they identify, the location, the date, the count, and their survey effort. Volunteer regional reviewers verify unusual sightings."
             ),
             tags$p(
               class = "info-copy",
@@ -212,7 +212,7 @@ build_info_dialog <- function() {
               tags$strong("Gemini 4 Neon"),
               " in ",
               tags$strong("Antigravity", .noWS = "after"),
-              "—including the eBird API connection, the interactive map, the photo panel, the page styling, and the automated tests."
+              ". That work covers the eBird API connection, the interactive map, the photo panel, the page styling, and the automated tests."
             ),
             tags$p(
               class = "info-copy",
