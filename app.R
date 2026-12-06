@@ -549,33 +549,47 @@ html, body {
   position: relative;
 }
 
-/* Sliding 15% museum specimen photo aperture on the left edge of the map */
+/* Floating 15% museum specimen photo aperture on the left side of the map */
 .photo-rail-clip {
   position: absolute;
   inset: 0;
   overflow: hidden;
+  clip-path: inset(0);
   pointer-events: none;
   z-index: 15;
 }
 
 .photo-aperture {
-  pointer-events: auto;
+  pointer-events: none;
   position: absolute;
-  top: 0;
-  left: 0;
-  bottom: 0;
+  top: 14px;
+  left: 14px;
+  bottom: 14px;
   width: 15%;
   min-width: 150px;
   max-width: 245px;
   background: #141413;
-  border-right: 1px solid rgba(20, 20, 19, 0.28);
+  border: 1px solid rgba(20, 20, 19, 0.26);
+  box-shadow: 0 12px 30px rgba(20, 20, 19, 0.18), 0 2px 8px rgba(20, 20, 19, 0.08);
   overflow: hidden;
-  transform: translateX(-104%);
-  transition: transform 420ms cubic-bezier(0.22, 1, 0.36, 1);
+  opacity: 0;
+  visibility: hidden;
+  transform: translateX(calc(-100% - 28px));
+  transition:
+    transform 360ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 240ms ease,
+    visibility 0s linear 360ms;
 }
 
 .photo-aperture.is-open {
+  pointer-events: auto;
+  opacity: 1;
+  visibility: visible;
   transform: translateX(0);
+  transition:
+    transform 420ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 260ms ease,
+    visibility 0s linear 0s;
 }
 
 .photo-stage {
@@ -682,15 +696,15 @@ html, body {
 }
 
 .photo-reopen-tab {
-  pointer-events: auto;
+  pointer-events: none;
   position: absolute;
   top: 14px;
-  left: 0;
+  left: 14px;
   z-index: 16;
-  padding: 7px 11px 7px 9px;
+  padding: 7px 11px;
   background: rgba(244, 243, 236, 0.94);
   border: 1px solid var(--rule-strong);
-  border-left: none;
+  box-shadow: 0 2px 10px rgba(20, 20, 19, 0.08);
   color: var(--ink);
   font-family: var(--font-ui);
   font-size: 11px;
@@ -698,12 +712,28 @@ html, body {
   letter-spacing: 0.1em;
   text-transform: uppercase;
   cursor: pointer;
-  transform: translateX(-105%);
-  transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1), color 140ms ease, border-color 140ms ease;
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(-4px);
+  transition:
+    opacity 160ms ease,
+    transform 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    visibility 0s linear 180ms,
+    color 140ms ease,
+    border-color 140ms ease;
 }
 
 .photo-reopen-tab.is-visible {
-  transform: translateX(0);
+  pointer-events: auto;
+  opacity: 1;
+  visibility: visible;
+  transform: translateY(0);
+  transition:
+    opacity 220ms ease 140ms,
+    transform 220ms cubic-bezier(0.22, 1, 0.36, 1) 140ms,
+    visibility 0s linear 0s,
+    color 140ms ease,
+    border-color 140ms ease;
 }
 
 .photo-reopen-tab:hover {
@@ -1232,6 +1262,7 @@ $(document).on('click', '.index-row', function(e) {
     requestAnimationFrame(function() {
       requestAnimationFrame(function() {
         aperture.classList.add('is-open');
+        aperture.setAttribute('aria-hidden', 'false');
       });
     });
 
@@ -1279,7 +1310,12 @@ $(document).on('click', '.index-row', function(e) {
       closeBtn.addEventListener('click', function(e) {
         e.stopPropagation();
         aperture.classList.remove('is-open');
-        if (reopenBtn) reopenBtn.classList.add('is-visible');
+        aperture.setAttribute('aria-hidden', 'true');
+        if (reopenBtn) {
+          reopenBtn.classList.add('is-visible');
+          reopenBtn.setAttribute('aria-hidden', 'false');
+          reopenBtn.removeAttribute('tabindex');
+        }
       });
     }
 
@@ -1287,7 +1323,10 @@ $(document).on('click', '.index-row', function(e) {
       reopenBtn.addEventListener('click', function(e) {
         e.stopPropagation();
         reopenBtn.classList.remove('is-visible');
+        reopenBtn.setAttribute('aria-hidden', 'true');
+        reopenBtn.setAttribute('tabindex', '-1');
         aperture.classList.add('is-open');
+        aperture.setAttribute('aria-hidden', 'false');
         layoutImage(false);
       });
     }
@@ -1903,6 +1942,8 @@ server <- function(input, output, session) {
         type = "button",
         class = "photo-reopen-tab",
         title = "Show specimen photo",
+        `aria-hidden` = "true",
+        tabindex = "-1",
         "Photo"
       )
     )
