@@ -10,6 +10,9 @@ library(htmltools)
 if (!exists("fetch_taxonomy", mode = "function")) {
   source("R/ebird_api.R")
 }
+if (!exists("build_info_dialog", mode = "function")) {
+  source("R/info_page.R")
+}
 
 # Georgia is always the base region; adjacent states are toggled right above the map.
 BASE_REGION <- "US-GA"
@@ -104,7 +107,7 @@ html, body {
 }
 
 @media (max-width: 640px) {
-  .atlas-topbar, .specimen-band, .map-stage, .note-strip, .telemetry-rail, .index-section, .atlas-footer {
+  .atlas-topbar, .specimen-band, .map-stage, .note-strip, .telemetry-rail, .index-section, .atlas-footer, .info-topbar, .info-body, .info-footer {
     padding-left: 20px !important;
     padding-right: 20px !important;
   }
@@ -197,6 +200,32 @@ html, body {
 
 .topbar-right a:hover {
   color: var(--ink);
+}
+
+.topbar-nav-btn,
+.footer-link-btn {
+  background: transparent !important;
+  border: none !important;
+  border-radius: 0 !important;
+  padding: 0 !important;
+  font-family: var(--font-ui) !important;
+  font-size: 12px !important;
+  font-weight: 400 !important;
+  color: var(--ink-muted) !important;
+  cursor: pointer;
+  box-shadow: none !important;
+  transition: color 140ms ease;
+}
+
+.topbar-nav-btn:hover,
+.footer-link-btn:hover {
+  color: var(--ink) !important;
+}
+
+.topbar-nav-btn:focus-visible,
+.footer-link-btn:focus-visible {
+  outline: 1px solid var(--ink);
+  outline-offset: 3px;
 }
 
 .basemap-inline {
@@ -1177,6 +1206,288 @@ html, body {
   color: rgba(244, 243, 236, 0.7) !important;
 }
 
+/* Editorial Info page native modal <dialog> */
+dialog.info-page {
+  width: 100vw;
+  max-width: 100vw;
+  height: 100dvh;
+  max-height: 100dvh;
+  margin: 0;
+  padding: 0;
+  border: none;
+  border-radius: 0;
+  background-color: var(--paper);
+  color: var(--ink);
+  overflow: auto;
+}
+
+dialog.info-page[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+dialog.info-page:modal {
+  overscroll-behavior: contain;
+}
+
+dialog.info-page::backdrop {
+  overflow: hidden;
+  overscroll-behavior: contain;
+  background: rgba(20, 20, 19, 0.36);
+}
+
+.info-shell {
+  min-height: 100%;
+  flex: 1 0 auto;
+  display: flex;
+  flex-direction: column;
+}
+
+.info-topbar {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  width: 100%;
+  padding: 14px 36px;
+  background: rgba(244, 243, 236, 0.96);
+  border-bottom: 1px solid var(--rule);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 24px;
+}
+
+.info-crumb {
+  font-size: 11.5px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--ink-muted);
+}
+
+.info-close-form {
+  margin: 0;
+}
+
+.info-body {
+  width: 100%;
+  max-width: 1060px;
+  margin: 0 auto;
+  padding: 40px 36px 56px 36px;
+  flex: 1 0 auto;
+}
+
+.info-hero {
+  padding-bottom: 30px;
+}
+
+.info-kicker {
+  display: inline-block;
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--accent-1);
+  margin-bottom: 10px;
+}
+
+.info-lead {
+  margin: 14px 0 0 0;
+  font-size: 15.5px;
+  line-height: 1.55;
+  color: var(--ink-soft);
+  max-width: 62ch;
+}
+
+.info-section {
+  border-top: 1px solid var(--rule);
+  padding: 32px 0;
+  display: grid;
+  grid-template-columns: 230px minmax(0, 1fr);
+  gap: 16px 40px;
+  align-items: start;
+}
+
+@media (max-width: 768px) {
+  .info-section {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+  }
+}
+
+.info-section-num {
+  display: block;
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.14em;
+  color: var(--accent-1);
+  margin-bottom: 6px;
+}
+
+.info-section-title {
+  font-family: var(--font-display);
+  font-style: normal;
+  font-weight: 400;
+  font-size: 26px;
+  line-height: 1.15;
+  color: var(--ink);
+  margin: 0;
+}
+
+.info-section-note {
+  margin: 10px 0 0 0;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--ink-muted);
+}
+
+.info-copy {
+  margin: 0 0 14px 0;
+  font-size: 14.5px;
+  line-height: 1.65;
+  color: var(--ink-soft);
+  max-width: 66ch;
+}
+
+.info-copy strong {
+  color: var(--ink);
+  font-weight: 500;
+}
+
+.info-copy-muted {
+  font-size: 13px;
+  color: var(--ink-muted);
+}
+
+.info-link-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 22px;
+  margin-top: 20px;
+}
+
+.info-ext-link {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--ink);
+  text-decoration: none;
+  border-bottom: 1px solid var(--rule-strong);
+  padding-bottom: 2px;
+  transition: color 140ms ease, border-color 140ms ease;
+}
+
+.info-ext-link:hover {
+  color: var(--accent-1);
+  border-bottom-color: var(--accent-1);
+}
+
+.info-meta-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px 24px;
+  margin: 22px 0 0 0;
+  padding-top: 16px;
+  border-top: 1px solid var(--rule);
+}
+
+@media (max-width: 640px) {
+  .info-meta-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+}
+
+.info-meta-cell dt {
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--ink-muted);
+  margin-bottom: 4px;
+}
+
+.info-meta-cell dd {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--ink);
+}
+
+.citation-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.citation-row {
+  padding: 13px 0;
+  border-bottom: 1px solid var(--rule);
+}
+
+.citation-row:first-child {
+  padding-top: 0;
+}
+
+.citation-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px 18px;
+}
+
+.citation-pkg-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+}
+
+.citation-pkg {
+  font-family: var(--font-ui);
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ink);
+  background: transparent;
+  padding: 0;
+}
+
+.citation-ver {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--accent-1);
+}
+
+.citation-role {
+  font-size: 12.5px;
+  color: var(--ink-muted);
+}
+
+.citation-text {
+  margin: 5px 0 0 0;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--ink-soft);
+}
+
+.info-r-credit {
+  margin-top: 18px;
+  margin-bottom: 0;
+}
+
+.info-footer {
+  width: 100%;
+  padding: 16px 36px 24px 36px;
+  border-top: 1px solid var(--rule);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 24px;
+  font-size: 12px;
+  color: var(--ink-muted);
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     transition: none !important;
@@ -1345,6 +1656,45 @@ $(document).on('click', '.index-row', function(e) {
     }
   });
 })();
+
+// Native modal <dialog> Info page open trigger + closedby fallback
+(function() {
+  $(document).on('click', '[data-open-info]', function(e) {
+    e.preventDefault();
+    var dlg = document.getElementById('info_dialog');
+    if (dlg && typeof dlg.showModal === 'function' && !dlg.open) {
+      dlg.showModal();
+      dlg.scrollTop = 0;
+    }
+  });
+
+  $(document).on('click', '[data-close-info]', function(e) {
+    e.preventDefault();
+    var dlg = document.getElementById('info_dialog');
+    if (dlg && dlg.open) {
+      dlg.close();
+    }
+  });
+
+  if (!('closedBy' in HTMLDialogElement.prototype)) {
+    var outside = function(e, dlg) {
+      var r = dlg.getBoundingClientRect();
+      return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
+    };
+    var pressedOutside = false;
+    document.addEventListener('pointerdown', function(e) {
+      var dlg = document.getElementById('info_dialog');
+      if (dlg && dlg.open) pressedOutside = outside(e, dlg);
+    });
+    document.addEventListener('pointerup', function(e) {
+      var dlg = document.getElementById('info_dialog');
+      if (dlg && dlg.open && pressedOutside && outside(e, dlg)) {
+        dlg.close();
+      }
+      pressedOutside = false;
+    });
+  }
+})();
 "
 
 ui <- page_fluid(
@@ -1395,7 +1745,15 @@ ui <- page_fluid(
         )
       ),
       span(style = "color: rgba(20, 20, 19, 0.25);", "|"),
-      tags$a(href = "#indexSection", "Index")
+      tags$a(href = "#indexSection", "Index"),
+      span(style = "color: rgba(20, 20, 19, 0.25);", "|"),
+      tags$button(
+        id = "info_btn",
+        type = "button",
+        class = "topbar-nav-btn",
+        `data-open-info` = "1",
+        "Info"
+      )
     )
   ),
 
@@ -1491,8 +1849,22 @@ ui <- page_fluid(
   tags$footer(
     class = "atlas-footer",
     span("eBird API v2 · 30-day maximum lookback · latest report per unique location"),
-    span("Hover any point for report placard · click for links and observer notes")
-  )
+    div(
+      style = "display:flex; flex-wrap:wrap; align-items:center; gap:14px;",
+      span("Hover any point for report placard · click for links and observer notes"),
+      span(style = "color: rgba(20, 20, 19, 0.25);", "|"),
+      tags$button(
+        id = "footer_info_btn",
+        type = "button",
+        class = "footer-link-btn",
+        `data-open-info` = "1",
+        "Info & Citations"
+      )
+    )
+  ),
+
+  # Full-page editorial Info modal (<dialog>) preserving live WebGL map state underneath
+  build_info_dialog()
 )
 
 server <- function(input, output, session) {

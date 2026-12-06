@@ -20,9 +20,12 @@ if (requireNamespace("sass", quietly = TRUE)) {
   options(sass.cache = sass::sass_file_cache(sass_dir))
 }
 
-# Source API helpers for unit tests if not already loaded.
+# Source API and UI helpers for unit tests if not already loaded.
 if (!exists("fetch_taxonomy", mode = "function")) {
   source(file.path(APP_ROOT, "R", "ebird_api.R"))
+}
+if (!exists("build_info_dialog", mode = "function")) {
+  source(file.path(APP_ROOT, "R", "info_page.R"))
 }
 
 clear_ebird_cache <- function(env = .ebird_cache) {
