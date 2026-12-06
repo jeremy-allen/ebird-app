@@ -569,7 +569,7 @@ html, body {
   min-width: 150px;
   max-width: 245px;
   background: #141413;
-  border: 1px solid rgba(20, 20, 19, 0.26);
+  border: 3px solid var(--paper);
   box-shadow: 0 12px 30px rgba(20, 20, 19, 0.18), 0 2px 8px rgba(20, 20, 19, 0.08);
   overflow: hidden;
   opacity: 0;

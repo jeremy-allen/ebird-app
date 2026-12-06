@@ -11,6 +11,7 @@ Guidance for coding agents working in this repository (`eBird Atlas`).
 - `app.R` — Entrypoint containing the Shiny UI (`page_fluid`), inline stylesheet (`APP_CSS`), inline client script (`INTERACTION_JS`), and `server` reactive graph.
 - `R/ebird_api.R` — HTTP helpers (`httr2`), worker-scoped in-memory cache (`.ebird_cache`), sighting normalization, and XSS-safe HTML placard builder (`build_report_card_html()`). Shiny automatically sources `R/*.R` on startup; `app.R` also guards with `if (!exists("fetch_taxonomy", mode = "function")) source("R/ebird_api.R")`.
 - `renv.lock` — Dependency lockfile (R 4.6.1, Posit Package Manager / CRAN) consumed by Posit Connect Cloud.
+- `tests/` — Offline `testthat` + `shiny::testServer()` test suite (`tests/testthat.R`, shared fixtures in `tests/testthat/helper-app.R`, and `test-*.R` specs).
 - `README.md` — End-user setup and deployment documentation.
 
 ## Environment & Commands
@@ -26,6 +27,10 @@ Guidance for coding agents working in this repository (`eBird Atlas`).
 # Run the Shiny app locally
 Rscript -e "shiny::runApp()"
 
+# Run the full offline test suite (either entrypoint works)
+Rscript -e "testthat::test_dir('tests/testthat', stop_on_failure = TRUE)"
+Rscript -e "shiny::runTests()"
+
 # Syntax-check all R sources
 Rscript -e "invisible(parse('app.R')); invisible(parse('R/ebird_api.R')); cat('OK\n')"
 
@@ -33,7 +38,7 @@ Rscript -e "invisible(parse('app.R')); invisible(parse('R/ebird_api.R')); cat('O
 Rscript -e "source('R/ebird_api.R'); cat('key configured:', ebird_key_configured(), '\n')"
 ```
 
-There is no automated test suite yet (`tests/` does not exist). Verify edits by syntax-checking R files, exercising modified helper functions in `Rscript`, and running the app locally when UI or reactive behavior changes.
+Run the test suite after every change. Tests mock all HTTP requests via `httr2::local_mocked_responses()` so they run offline without an `EBIRD_KEY`. Also run the app locally when making visual or MapLibre WebGL interaction changes.
 
 ## Architecture & Data Flow
 

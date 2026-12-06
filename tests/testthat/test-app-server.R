@@ -1,0 +1,236 @@
+# Shiny server reactive integration tests via shiny::testServer() (offline).
+
+build_offline_router <- function(counters = NULL) {
+  function(req) {
+    url <- req$url
+    if (!is.null(counters)) {
+      if (grepl("/ref/taxonomy/ebird", url)) counters$taxonomy <- counters$taxonomy + 1L
+      if (grepl("/data/obs/US-GA/recent/", url)) counters$ga <- counters$ga + 1L
+      if (grepl("/data/obs/US-NC/recent/", url)) counters$nc <- counters$nc + 1L
+      if (grepl("/product/checklist/view/", url)) counters$checklist <- counters$checklist + 1L
+      if (grepl("inaturalist\\.org", url)) counters$photo <- counters$photo + 1L
+    }
+
+    if (grepl("/ref/taxonomy/ebird", url)) {
+      return(json_response(fixture_taxonomy_raw()))
+    }
+    if (grepl("/data/obs/US-GA/recent/", url)) {
+      return(json_response(fixture_sightings_ga_raw()))
+    }
+    if (grepl("/data/obs/US-NC/recent/", url)) {
+      return(json_response(fixture_sightings_nc_raw()))
+    }
+    if (grepl("/product/checklist/view/", url)) {
+      return(json_response(fixture_checklist_raw()))
+    }
+    if (grepl("inaturalist\\.org/v1/taxa", url)) {
+      return(json_response(fixture_inat_raw("Sitta pusilla", 14807L)))
+    }
+    stop("Unexpected HTTP request in offline test: ", url)
+  }
+}
+
+test_that("key_banner warns when EBIRD_KEY is missing and clears when set", {
+  withr::local_envvar(EBIRD_KEY = "")
+  shiny::testServer(APP_ROOT, {
+    banner <- output$key_banner
+    expect_match(banner$html, "Missing EBIRD_KEY")
+  })
+
+  withr::local_envvar(EBIRD_KEY = "test-key")
+  shiny::testServer(APP_ROOT, {
+    expect_null(output$key_banner)
+  })
+})
+
+test_that("initial server state renders landing header, awaiting telemetry, and empty panels", {
+  withr::local_envvar(EBIRD_KEY = "test-key")
+  shiny::testServer(APP_ROOT, {
+    expect_match(output$specimen_header$html, "Georgia Bird Sightings")
+    expect_match(output$specimen_header$html, "Brown-headed Nuthatch")
+    expect_match(output$telemetry_left$html, "awaiting confirmed species lookup")
+    expect_match(output$report_index$html, "Confirm a bird species above")
+    expect_null(output$photo_panel)
+    expect_null(output$checklist_strip)
+  })
+})
+
+test_that("full workflow: taxonomy search, species confirmation, photo aperture, region/window updates, and filtering", {
+  withr::local_envvar(EBIRD_KEY = "test-key")
+  counters <- as.environment(list(taxonomy = 0L, ga = 0L, nc = 0L, checklist = 0L, photo = 0L))
+  httr2::local_mocked_responses(build_offline_router(counters))
+
+  shiny::testServer(APP_ROOT, {
+    # 1. Search taxonomy
+    session$setInputs(
+      bird_query = "Nuthatch",
+      adjacent_states = character(0),
+      days = "30",
+      public_only = FALSE,
+      index_filter = ""
+    )
+    session$setInputs(search_btn = 1L)
+
+    expect_equal(nrow(rv$candidates), 4L)
+    expect_equal(rv$search_query, "Nuthatch")
+    expect_match(output$specimen_header$html, "Confirm ")
+
+    # 2. Select Brown-headed Nuthatch and confirm
+    session$setInputs(candidate_code = "bnhnut")
+    expect_equal(selected_candidate()$species_code, "bnhnut")
+
+    session$setInputs(confirm_btn = 1L)
+
+    expect_equal(rv$confirmed_species$species_code, "bnhnut")
+    expect_equal(nrow(rv$sightings), 3L)
+    expect_equal(counters$photo, 1L)
+
+    # Verify sf object coordinate order (lng, lat) and CRS 4326
+    pts <- filtered_sf()
+    expect_s3_class(pts, "sf")
+    expect_equal(sf::st_crs(pts)$epsg, 4326L)
+    coords <- sf::st_coordinates(pts)
+    expect_equal(unname(coords[1, "X"]), pts$lng[1])
+    expect_equal(unname(coords[1, "Y"]), pts$lat[1])
+
+    # Photo aperture renders with hidden, non-focusable reopen button
+    photo_html <- output$photo_panel$html
+    expect_match(photo_html, "photo-aperture")
+    expect_match(photo_html, "data-species=\"bnhnut\"")
+    expect_match(photo_html, "aria-hidden=\"true\"")
+    expect_match(photo_html, "tabindex=\"-1\"")
+
+    # Telemetry and Report Index reflect Georgia results (3 locations, 4+ birds, 2 public hotspots)
+    expect_match(output$telemetry_left$html, "Georgia")
+    expect_match(output$telemetry_left$html, "3 locations")
+    expect_match(output$telemetry_left$html, "4\\+ birds")
+    expect_match(output$telemetry_left$html, "2 public hotspots")
+    expect_match(output$index_count$html, "3 entries")
+    expect_match(output$report_index$html, "Piedmont Park")
+
+    # 3. Toggle adjacent state (NC) -> auto-reloads sightings without refetching species photo
+    session$setInputs(adjacent_states = "US-NC")
+    expect_equal(nrow(rv$sightings), 4L)
+    expect_equal(counters$nc, 1L)
+    expect_equal(counters$photo, 1L)
+    expect_match(output$telemetry_left$html, "Georgia, NC")
+
+    # 3b. Change lookback window -> auto-reloads sightings without refetching species photo
+    ga_before <- counters$ga
+    session$setInputs(days = "7")
+    expect_equal(rv$confirmed_days, 7L)
+    expect_equal(counters$ga, ga_before + 1L)
+    expect_equal(counters$photo, 1L)
+
+    # 4. Toggle public_only filter (drops Backyard Feeder)
+    session$setInputs(public_only = TRUE)
+    expect_equal(nrow(filtered_sightings()), 3L)
+    expect_false("Backyard Feeder" %in% filtered_sightings()$loc_name)
+
+    # 5. Filter Report Index by state / location name
+    session$setInputs(index_filter = "blue ridge")
+    expect_equal(nrow(index_filtered_df()), 1L)
+    expect_equal(index_filtered_df()$loc_name, "Blue Ridge Parkway")
+    expect_match(output$index_count$html, "1 entry")
+  })
+})
+
+test_that("clicking a map feature or index row loads checklist notes and clear_note_btn dismisses them", {
+  withr::local_envvar(EBIRD_KEY = "test-key")
+  counters <- as.environment(list(taxonomy = 0L, ga = 0L, nc = 0L, checklist = 0L, photo = 0L))
+  httr2::local_mocked_responses(build_offline_router(counters))
+
+  shiny::testServer(APP_ROOT, {
+    session$setInputs(
+      bird_query = "bnhnut",
+      adjacent_states = character(0),
+      days = "30",
+      public_only = FALSE,
+      index_filter = ""
+    )
+    session$setInputs(search_btn = 1L)
+    session$setInputs(confirm_btn = 1L)
+
+    # Map click on sightings layer loads checklist details
+    session$setInputs(map_feature_click = list(
+      layer = "sightings",
+      properties = list(
+        sub_id = "S100001",
+        loc_name = "Piedmont Park",
+        state_abbr = "GA",
+        species_code = "bnhnut"
+      )
+    ))
+
+    strip_html <- output$checklist_strip$html
+    expect_match(strip_html, "Piedmont Park \\(GA\\)")
+    expect_match(strip_html, "Jane Birder")
+    expect_match(strip_html, "Traveling")
+    expect_match(strip_html, "75 min")
+    expect_match(strip_html, "Foraging in loblolly pines")
+    expect_match(strip_html, "Crisp morning along the pine ridge")
+
+    # Clear dismisses strip
+    session$setInputs(clear_note_btn = 1L)
+    expect_null(rv$selected_report)
+    expect_null(output$checklist_strip)
+
+    # Clicking an index row also opens the checklist strip (reusing cache)
+    session$setInputs(index_row_click = list(sub_id = "S100001", nonce = 0.123))
+    expect_equal(rv$selected_report$sub_id, "S100001")
+    expect_match(output$checklist_strip$html, "Jane Birder")
+    expect_equal(counters$checklist, 1L)
+  })
+})
+
+test_that("quick-example button and zero-match search update specimen_header appropriately", {
+  withr::local_envvar(EBIRD_KEY = "test-key")
+  httr2::local_mocked_responses(build_offline_router())
+
+  shiny::testServer(APP_ROOT, {
+    session$setInputs(days = "30", adjacent_states = character(0))
+    session$setInputs(try_bnhnut = 1L)
+    expect_equal(rv$search_query, "Brown-headed Nuthatch")
+    expect_equal(selected_candidate()$species_code, "bnhnut")
+
+    session$setInputs(bird_query = "zzzz-not-a-bird")
+    session$setInputs(search_btn = 1L)
+    expect_equal(nrow(rv$candidates), 0L)
+    expect_match(output$specimen_header$html, "No matching species")
+  })
+})
+
+test_that("checklist fetch errors render an inline error state in checklist_strip", {
+  withr::local_envvar(EBIRD_KEY = "test-key")
+  httr2::local_mocked_responses(function(req) {
+    if (grepl("/product/checklist/view/", req$url)) {
+      return(httr2::response(status_code = 500L, body = charToRaw("upstream failure")))
+    }
+    build_offline_router()(req)
+  })
+
+  shiny::testServer(APP_ROOT, {
+    session$setInputs(
+      bird_query = "bnhnut",
+      adjacent_states = character(0),
+      days = "30",
+      public_only = FALSE,
+      index_filter = ""
+    )
+    session$setInputs(search_btn = 1L)
+    session$setInputs(confirm_btn = 1L)
+
+    session$setInputs(map_feature_click = list(
+      layer = "sightings",
+      properties = list(
+        sub_id = "S_FAIL_500",
+        loc_name = "Piedmont Park",
+        state_abbr = "GA",
+        species_code = "bnhnut"
+      )
+    ))
+
+    expect_match(output$checklist_strip$html, "Could not load checklist details:")
+    expect_match(output$checklist_strip$html, "500")
+  })
+})

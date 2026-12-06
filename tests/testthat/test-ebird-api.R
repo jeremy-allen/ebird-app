@@ -1,0 +1,359 @@
+# Unit tests for R/ebird_api.R (100% offline via httr2 HTTP mocking).
+
+test_that("ebird_key_configured() detects empty, whitespace, and valid keys", {
+  withr::local_envvar(EBIRD_KEY = "")
+  expect_false(ebird_key_configured())
+
+  withr::local_envvar(EBIRD_KEY = "   \t  ")
+  expect_false(ebird_key_configured())
+
+  withr::local_envvar(EBIRD_KEY = "abc123")
+  expect_true(ebird_key_configured())
+})
+
+test_that(".ebird_req() errors without EBIRD_KEY and sets token header when configured", {
+  withr::local_envvar(EBIRD_KEY = "")
+  expect_error(.ebird_req(), "EBIRD_KEY environment variable is not set")
+
+  withr::local_envvar(EBIRD_KEY = "  secret-key  ")
+  req <- .ebird_req()
+  expect_equal(req$url, "https://api.ebird.org/v2")
+  expect_equal(req$headers[["x-ebirdapitoken"]], "secret-key")
+})
+
+test_that("fetch_taxonomy() normalizes eBird taxonomy and caches for worker lifetime", {
+  clear_ebird_cache()
+  withr::local_envvar(EBIRD_KEY = "test-key")
+
+  calls <- 0L
+  httr2::local_mocked_responses(function(req) {
+    calls <<- calls + 1L
+    expect_match(req$url, "/ref/taxonomy/ebird\\?fmt=json$")
+    json_response(fixture_taxonomy_raw())
+  })
+
+  tax1 <- fetch_taxonomy()
+  tax2 <- fetch_taxonomy()
+  expect_equal(calls, 1L)
+  expect_identical(tax1, tax2)
+  expect_s3_class(tax1, "tbl_df")
+  expect_equal(names(tax1), c("species_code", "common_name", "sci_name", "order", "family", "category"))
+  expect_equal(nrow(tax1), 5L)
+
+  tax3 <- fetch_taxonomy(force = TRUE)
+  expect_equal(calls, 2L)
+  expect_equal(nrow(tax3), 5L)
+})
+
+test_that("search_species() ranks exact, prefix, substring, scientific matches and prioritizes species", {
+  tax <- tibble::tibble(
+    species_code = c("bnhnut", "rebnut", "whbnut", "nuthat", "paibun", "sitta1"),
+    common_name  = c(
+      "Brown-headed Nuthatch",
+      "Red-breasted Nuthatch",
+      "White-breasted Nuthatch",
+      "Nuthatch sp.",
+      "Painted Bunting",
+      "Nuthatch"
+    ),
+    sci_name     = c(
+      "Sitta pusilla",
+      "Sitta canadensis",
+      "Sitta carolinensis",
+      "Sitta sp.",
+      "Passerina ciris",
+      "Sitta europea"
+    ),
+    order        = rep("Passeriformes", 6),
+    family       = c(rep("Nuthatches", 4), "Cardinals and Allies", "Nuthatches"),
+    category     = c("species", "species", "species", "spuh", "species", "species")
+  )
+
+  # Empty / whitespace query
+  expect_equal(nrow(search_species("", tax)), 0L)
+  expect_equal(nrow(search_species("   ", tax)), 0L)
+
+  # No match
+  expect_equal(nrow(search_species("nonexistent-bird", tax)), 0L)
+
+  # Exact species code match (case-insensitive)
+  res_code <- search_species("BNHNUT", tax)
+  expect_equal(res_code$species_code, "bnhnut")
+
+  # Ranking: exact common name (rank 1) -> startsWith species/spuh (rank 2) -> substring species (rank 3)
+  res_nut <- search_species("nuthatch", tax)
+  expect_equal(res_nut$species_code[1], "sitta1")
+  expect_equal(res_nut$species_code[2], "nuthat")
+  expect_true(all(c("bnhnut", "rebnut", "whbnut") %in% res_nut$species_code[3:5]))
+
+  # Scientific name match
+  res_sci <- search_species("passerina", tax)
+  expect_equal(res_sci$species_code, "paibun")
+
+  # Respects max_results
+  expect_equal(nrow(search_species("nuthatch", tax, max_results = 2L)), 2L)
+})
+
+test_that("time, recency, and museum palette helpers return expected values", {
+  expect_equal(
+    .parse_obs_time(c("2026-12-06 08:05", "2026-12-06 14:30", "2026-12-06", NA_character_)),
+    c("8:05 AM", "2:30 PM", "Time not recorded", "Time not recorded")
+  )
+
+  expect_equal(
+    .format_recency_label(c(-1L, 0L, 1L, 5L, NA_integer_)),
+    c("Today", "Today", "Yesterday", "5 days ago", "Unknown date")
+  )
+
+  expect_equal(
+    .recency_bucket(c(0L, 3L, 4L, 14L, 15L, 30L, NA_integer_)),
+    c("0-3 days", "0-3 days", "4-14 days", "4-14 days", "15-30 days", "15-30 days", "15-30 days")
+  )
+
+  expect_equal(
+    .recency_color(c("0-3 days", "4-14 days", "15-30 days")),
+    c("#C24127", "#2F5B78", "#8C897F")
+  )
+
+  expect_equal(
+    .placard_accent(c("0-3 days", "4-14 days", "15-30 days")),
+    c("#E56B4E", "#84B2CE", "#A6A298")
+  )
+})
+
+test_that("build_report_card_html() escapes XSS payloads and toggles interactive links", {
+  xss <- "<script>alert('x')</script>"
+  html_hover <- build_report_card_html(
+    loc_name = paste("Park", xss),
+    state_abbr = "GA",
+    location_type = "Public hotspot",
+    location_private = FALSE,
+    common_name = paste("Nuthatch", xss),
+    sci_name = "Sitta <pusilla>",
+    species_code = "bnhnut",
+    count_label = "2 birds",
+    obs_date_label = "Dec 06, 2026",
+    obs_time_label = "8:15 AM",
+    recency_label = "Today",
+    placard_accent = "#E56B4E",
+    lat = 33.7851,
+    lng = -84.3738,
+    obs_valid = TRUE,
+    obs_reviewed = TRUE,
+    loc_id = "L1001",
+    sub_id = "S100001",
+    checklist_url = "https://ebird.org/checklist/S100001?a=1&b='2'",
+    hotspot_url = "https://ebird.org/hotspot/L1001",
+    maps_url = "https://www.google.com/maps/search/?api=1&query=33.785100,-84.373800",
+    interactive = FALSE
+  )
+
+  expect_false(grepl("<script>", html_hover, fixed = TRUE))
+  expect_true(grepl("&lt;script&gt;", html_hover, fixed = TRUE))
+  expect_true(grepl("Valid &middot; Reviewed", html_hover, fixed = TRUE))
+  expect_true(grepl("Click point to pin links", html_hover, fixed = TRUE))
+  expect_false(grepl("Checklist &#8599;", html_hover, fixed = TRUE))
+
+  html_public_popup <- build_report_card_html(
+    loc_name = "Piedmont Park",
+    state_abbr = "GA",
+    location_type = "Public hotspot",
+    location_private = FALSE,
+    common_name = "Brown-headed Nuthatch",
+    sci_name = "Sitta pusilla",
+    species_code = "bnhnut",
+    count_label = "3 birds",
+    obs_date_label = "Dec 06, 2026",
+    obs_time_label = "8:15 AM",
+    recency_label = "Today",
+    placard_accent = "#E56B4E",
+    lat = 33.7851,
+    lng = -84.3738,
+    obs_valid = TRUE,
+    obs_reviewed = FALSE,
+    loc_id = "L1001",
+    sub_id = "S100001",
+    checklist_url = "https://ebird.org/checklist/S100001?q='quoted'",
+    hotspot_url = "https://ebird.org/hotspot/L1001",
+    maps_url = "https://www.google.com/maps/search/?api=1&query=33.785100,-84.373800",
+    interactive = TRUE
+  )
+
+  expect_true(grepl("Checklist &#8599;", html_public_popup, fixed = TRUE))
+  expect_true(grepl("Hotspot &#8599;", html_public_popup, fixed = TRUE))
+  expect_true(grepl("Directions &#8599;", html_public_popup, fixed = TRUE))
+  expect_true(grepl("&#39;quoted&#39;", html_public_popup, fixed = TRUE))
+
+  html_private_popup <- build_report_card_html(
+    loc_name = "Backyard",
+    state_abbr = "GA",
+    location_type = "Private location",
+    location_private = TRUE,
+    common_name = "Brown-headed Nuthatch",
+    sci_name = "Sitta pusilla",
+    species_code = "bnhnut",
+    count_label = "1 bird",
+    obs_date_label = "Dec 05, 2026",
+    obs_time_label = "2:05 PM",
+    recency_label = "Yesterday",
+    placard_accent = "#E56B4E",
+    lat = 33.9519,
+    lng = -83.3576,
+    obs_valid = FALSE,
+    obs_reviewed = FALSE,
+    loc_id = "L1002",
+    sub_id = "S100002",
+    checklist_url = "https://ebird.org/checklist/S100002",
+    hotspot_url = "",
+    maps_url = "https://www.google.com/maps/search/?api=1&query=33.951900,-83.357600",
+    interactive = TRUE
+  )
+
+  expect_false(grepl("Hotspot &#8599;", html_private_popup, fixed = TRUE))
+  expect_true(grepl("Unverified", html_private_popup, fixed = TRUE))
+})
+
+test_that("fetch_recent_sightings() maintains exact schema parity between empty and populated results", {
+  clear_ebird_cache()
+  withr::local_envvar(EBIRD_KEY = "test-key")
+
+  httr2::local_mocked_responses(function(req) {
+    if (grepl("/US-SC/recent/", req$url)) {
+      return(json_response(list()))
+    }
+    json_response(fixture_sightings_ga_raw())
+  })
+
+  ga <- fetch_recent_sightings("bnhnut", region = " us-ga ", days = 99)
+  sc <- fetch_recent_sightings("bnhnut", region = "US-SC", days = 0)
+
+  expect_equal(nrow(sc), 0L)
+  expect_equal(nrow(ga), 3L) # Drops row with missing lat/lng
+  expect_equal(names(sc), names(ga))
+  expect_equal(
+    vapply(sc, function(x) paste(class(x), collapse = "/"), character(1)),
+    vapply(ga, function(x) paste(class(x), collapse = "/"), character(1))
+  )
+
+  # bind_rows across empty and populated regions succeeds without coercion errors
+  combined <- dplyr::bind_rows(sc, ga)
+  expect_equal(nrow(combined), 3L)
+
+  # Check derived fields and sort order (most recent first)
+  expect_equal(ga$sub_id, c("S100001", "S100002", "S100003"))
+  expect_equal(ga$state_abbr, rep("GA", 3))
+  expect_equal(ga$count_label, c("3 birds", "1 bird", "Present (X)"))
+  expect_equal(ga$recency_bucket, c("0-3 days", "4-14 days", "15-30 days"))
+  expect_equal(ga$marker_color, c("#C24127", "#2F5B78", "#8C897F"))
+  expect_equal(ga$stroke_color, c("#141413", "#F4F3EC", "#141413"))
+  expect_equal(ga$hotspot_url[2], "")
+  expect_true(all(ga$marker_radius >= 5.5 & ga$marker_radius <= 11.5))
+})
+
+test_that("fetch_recent_sightings() clamps days, caches per region/days, and expires on TTL", {
+  clear_ebird_cache()
+  withr::local_envvar(EBIRD_KEY = "test-key")
+
+  seen_urls <- character()
+  httr2::local_mocked_responses(function(req) {
+    seen_urls <<- c(seen_urls, req$url)
+    json_response(fixture_sightings_ga_raw())
+  })
+
+  fetch_recent_sightings("bnhnut", region = "US-GA", days = 45, cache_ttl_sec = 600)
+  fetch_recent_sightings("bnhnut", region = "US-GA", days = 30, cache_ttl_sec = 600)
+  expect_length(seen_urls, 1L)
+  expect_match(seen_urls[1], "back=30$")
+
+  # TTL = 0 forces refetch
+  fetch_recent_sightings("bnhnut", region = "US-GA", days = 30, cache_ttl_sec = 0)
+  expect_length(seen_urls, 2L)
+
+  # Lower bound clamp to 1
+  fetch_recent_sightings("bnhnut", region = "US-GA", days = -5, cache_ttl_sec = 600)
+  expect_match(seen_urls[3], "back=1$")
+})
+
+test_that("fetch_multi_region_sightings() merges, deduplicates, and defaults empty regions to US-GA", {
+  clear_ebird_cache()
+  withr::local_envvar(EBIRD_KEY = "test-key")
+
+  httr2::local_mocked_responses(function(req) {
+    if (grepl("/US-NC/recent/", req$url)) {
+      return(json_response(fixture_sightings_nc_raw()))
+    }
+    json_response(fixture_sightings_ga_raw())
+  })
+
+  merged <- fetch_multi_region_sightings("bnhnut", regions = c("us-ga", "US-NC", "US-GA"), days = 30)
+  # 3 GA + 2 NC - 1 duplicate (S100001, L1001) = 4 unique rows
+  expect_equal(nrow(merged), 4L)
+  expect_equal(merged$sub_id[1:2], c("S100001", "S200001"))
+
+  fallback <- fetch_multi_region_sightings("bnhnut", regions = character(0), days = 30)
+  expect_equal(nrow(fallback), 3L)
+  expect_true(all(fallback$region_code == "US-GA"))
+})
+
+test_that("fetch_checklist_details() parses observer effort, comments, protocol labels, and caches", {
+  clear_ebird_cache()
+  withr::local_envvar(EBIRD_KEY = "test-key")
+
+  calls <- 0L
+  httr2::local_mocked_responses(function(req) {
+    calls <<- calls + 1L
+    expect_match(req$url, "/product/checklist/view/S100001$")
+    json_response(fixture_checklist_raw())
+  })
+
+  det1 <- fetch_checklist_details("S100001", "bnhnut")
+  det2 <- fetch_checklist_details("S100001", "bnhnut")
+  expect_equal(calls, 1L)
+  expect_identical(det1, det2)
+
+  expect_equal(det1$observer, "Jane Birder")
+  expect_equal(det1$protocol, "Traveling")
+  expect_equal(det1$duration_min, 75)
+  expect_equal(det1$distance_mi, round(2.5 * 0.621371, 2))
+  expect_equal(det1$num_species, 2L)
+  expect_equal(det1$checklist_comments, "Crisp morning along the pine ridge.")
+  expect_equal(det1$species_comments, "Foraging in loblolly pines; rubber-ducky calls.")
+})
+
+test_that("fetch_species_photo() upgrades iNaturalist photo URLs and falls back to Wikipedia", {
+  clear_ebird_cache()
+
+  inat_calls <- 0L
+  httr2::local_mocked_responses(function(req) {
+    inat_calls <<- inat_calls + 1L
+    expect_match(req$url, "api\\.inaturalist\\.org/v1/taxa")
+    json_response(fixture_inat_raw("Sitta pusilla", 14807L))
+  })
+
+  p1 <- fetch_species_photo("Sitta pusilla", "Brown-headed Nuthatch")
+  p2 <- fetch_species_photo("Sitta pusilla", "Brown-headed Nuthatch")
+  expect_equal(inat_calls, 1L)
+  expect_identical(p1, p2)
+  expect_equal(p1$source, "iNaturalist")
+  expect_match(p1$url, "large\\.jpg$")
+  expect_equal(p1$attribution, "(c) sdrov, some rights reserved (CC BY-NC)")
+  expect_equal(p1$source_url, "https://www.inaturalist.org/taxa/14807")
+
+  # Fallback to Wikipedia when iNaturalist returns no photo
+  clear_ebird_cache()
+  httr2::local_mocked_responses(function(req) {
+    if (grepl("inaturalist", req$url)) {
+      return(json_response(list(results = list())))
+    }
+    expect_match(req$url, "en\\.wikipedia\\.org/api/rest_v1/page/summary/")
+    json_response(fixture_wikipedia_raw())
+  })
+
+  wp <- fetch_species_photo("Passerina ciris", "Painted Bunting")
+  expect_equal(wp$source, "Wikipedia")
+  expect_equal(wp$attribution, "Wikimedia Commons")
+  expect_match(wp$url, "example_nuthatch\\.jpg$")
+
+  # Blank scientific name returns NULL without error
+  expect_null(fetch_species_photo("   "))
+})
