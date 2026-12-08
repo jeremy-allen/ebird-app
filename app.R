@@ -120,6 +120,32 @@ html, body {
   gap: 10px 24px;
 }
 
+.atlas-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.atlas-logo {
+  display: block;
+  height: 30px;
+  width: auto;
+  margin: -5px 0;
+  flex: 0 0 auto;
+  user-select: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .atlas-logo {
+    transition: transform 260ms cubic-bezier(0.22, 1, 0.36, 1);
+    transform-origin: 55% 75%;
+  }
+
+  .atlas-brand:hover .atlas-logo {
+    transform: rotate(-4deg) translateY(-1px);
+  }
+}
+
 .atlas-wordmark {
   font-size: 11.5px;
   font-weight: 500;
@@ -1246,10 +1272,10 @@ dialog.info-page::backdrop {
 .info-topbar {
   position: sticky;
   top: 0;
-  z-index: 2;
+  z-index: 5;
   width: 100%;
   padding: 14px 36px;
-  background: rgba(244, 243, 236, 0.96);
+  background: var(--paper);
   border-bottom: 1px solid var(--rule);
   display: flex;
   flex-wrap: wrap;
@@ -1270,15 +1296,354 @@ dialog.info-page::backdrop {
 }
 
 .info-body {
+  position: relative;
   width: 100%;
   max-width: 1060px;
   margin: 0 auto;
-  padding: 40px 36px 56px 36px;
+  padding: 40px 36px 76px 36px;
   flex: 1 0 auto;
 }
 
 .info-hero {
-  padding-bottom: 30px;
+  padding-bottom: 34px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 342px;
+  gap: 24px 44px;
+  align-items: center;
+}
+
+.info-hero-text {
+  min-width: 0;
+}
+
+/* Plate I: Three-slit printmaker's split-registration triptych */
+.info-plate-figure {
+  margin: 0;
+  width: 342px;
+  justify-self: end;
+}
+
+.info-plate-triptych {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(3, 106px);
+  gap: 12px;
+  height: 248px;
+  padding: 6px 0;
+}
+
+.info-plate-slit {
+  position: relative;
+  width: 106px;
+  height: 236px;
+  overflow: hidden;
+  border: 1px solid var(--rule-strong);
+  background: var(--paper);
+}
+
+.info-plate-slit-1 {
+  background: rgba(47, 91, 120, 0.09);
+  border-color: rgba(47, 91, 120, 0.34);
+  transform: translateY(14px);
+}
+
+.info-plate-slit-2 {
+  background: var(--ink);
+  border-color: var(--ink);
+  transform: translateY(-10px);
+}
+
+.info-plate-slit-3 {
+  background: var(--paper);
+  border-color: var(--rule-strong);
+  transform: translateY(8px);
+}
+
+/* Vermilion printmaker registration ticks on the specimen slit */
+.info-plate-slit-3::before,
+.info-plate-slit-3::after {
+  content: '';
+  position: absolute;
+  z-index: 2;
+  pointer-events: none;
+}
+
+.info-plate-slit-3::before {
+  top: 9px;
+  right: 9px;
+  width: 9px;
+  height: 1px;
+  background: var(--accent-1);
+}
+
+.info-plate-slit-3::after {
+  top: 5px;
+  right: 13px;
+  width: 1px;
+  height: 9px;
+  background: var(--accent-1);
+}
+
+.info-plate-img {
+  position: absolute;
+  width: 360px;
+  height: 321px;
+  max-width: none !important;
+  top: -8px;
+  pointer-events: none;
+  user-select: none;
+}
+
+.info-plate-slit-1 .info-plate-img {
+  left: -8px;
+  filter: grayscale(1) contrast(1.12) brightness(0.96);
+  mix-blend-mode: multiply;
+  opacity: 0.88;
+}
+
+.info-plate-slit-2 .info-plate-img {
+  left: -126px;
+  filter: grayscale(1) invert(1) contrast(1.32) brightness(1.06);
+  opacity: 0.92;
+}
+
+.info-plate-slit-3 .info-plate-img {
+  left: -244px;
+}
+
+.info-plate-slit-tag {
+  position: absolute;
+  left: 7px;
+  bottom: 6px;
+  z-index: 2;
+  font-size: 8.5px;
+  font-weight: 500;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--ink-muted);
+  pointer-events: none;
+}
+
+.info-plate-slit-2 .info-plate-slit-tag {
+  color: rgba(244, 243, 236, 0.56);
+}
+
+.info-plate-slit-3 .info-plate-slit-tag {
+  left: auto;
+  right: 7px;
+  text-align: right;
+  color: var(--accent-1);
+}
+
+.info-plate-caption {
+  margin-top: 22px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 9.5px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--ink-muted);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .info-plate-slit {
+    transition: transform 520ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .info-plate-triptych:hover .info-plate-slit {
+    transform: translateY(0);
+  }
+}
+
+/* Plate II: 4x circular naturalist loupe zoomed into abstract breast spotting */
+.info-loupe-study {
+  margin: 28px 0 0 0;
+  padding-top: 20px;
+  border-top: 1px solid var(--rule);
+  position: sticky;
+  top: 84px;
+}
+
+.info-loupe-lens {
+  position: relative;
+  width: 136px;
+  height: 136px;
+  border-radius: 50%;
+  overflow: hidden;
+  border: 1px solid var(--rule-strong);
+  background: var(--paper);
+}
+
+.info-loupe-lens::before,
+.info-loupe-lens::after {
+  content: '';
+  position: absolute;
+  z-index: 2;
+  pointer-events: none;
+  background: rgba(194, 65, 39, 0.58);
+}
+
+.info-loupe-lens::before {
+  top: 50%;
+  left: 6px;
+  right: 6px;
+  height: 1px;
+  background: linear-gradient(
+    to right,
+    rgba(194, 65, 39, 0.7) 0 10px,
+    transparent 10px calc(100% - 10px),
+    rgba(194, 65, 39, 0.7) calc(100% - 10px) 100%
+  );
+}
+
+.info-loupe-lens::after {
+  left: 50%;
+  top: 6px;
+  bottom: 6px;
+  width: 1px;
+  background: linear-gradient(
+    to bottom,
+    rgba(194, 65, 39, 0.7) 0 10px,
+    transparent 10px calc(100% - 10px),
+    rgba(194, 65, 39, 0.7) calc(100% - 10px) 100%
+  );
+}
+
+.info-loupe-ring {
+  position: absolute;
+  inset: 5px;
+  border-radius: 50%;
+  border: 1px solid rgba(20, 20, 19, 0.14);
+  z-index: 2;
+  pointer-events: none;
+}
+
+.info-loupe-img {
+  position: absolute;
+  width: 580px;
+  height: 518px;
+  max-width: none !important;
+  left: -373px;
+  top: -144px;
+  filter: contrast(1.08);
+  mix-blend-mode: multiply;
+  pointer-events: none;
+  user-select: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .info-loupe-img {
+    transition: transform 700ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .info-loupe-study:hover .info-loupe-img {
+    transform: translate(-18px, -8px) scale(1.06);
+  }
+}
+
+.info-loupe-caption {
+  margin-top: 10px;
+  font-size: 9.5px;
+  line-height: 1.5;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--ink-muted);
+}
+
+.info-loupe-caption strong {
+  display: block;
+  color: var(--ink-soft);
+  font-weight: 500;
+}
+
+/* Curiosity peek: tilted crown and eye resting flush on the footer hairline */
+.info-footer-peek {
+  position: absolute;
+  right: 36px;
+  bottom: 0;
+  width: 120px;
+  height: 60px;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.info-footer-peek-img {
+  position: absolute;
+  width: 196px;
+  height: 175px;
+  max-width: none !important;
+  left: -82px;
+  top: 2px;
+  user-select: none;
+  transform: translateY(5px);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .info-footer-peek-img {
+    transition: transform 420ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .info-shell:has(.info-footer:hover) .info-footer-peek-img {
+    transform: translateY(-2px);
+  }
+}
+
+@media (max-width: 860px) {
+  .info-hero {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 28px;
+  }
+
+  .info-plate-figure {
+    justify-self: start;
+    max-width: 100%;
+  }
+}
+
+@media (max-width: 768px) {
+  .info-loupe-study {
+    position: static;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    margin-top: 18px;
+    padding-top: 16px;
+  }
+
+  .info-loupe-lens {
+    width: 96px;
+    height: 96px;
+    flex: 0 0 auto;
+  }
+
+  .info-loupe-img {
+    width: 410px;
+    height: 366px;
+    left: -264px;
+    top: -102px;
+  }
+
+  .info-loupe-caption {
+    margin-top: 0;
+  }
+}
+
+@media (max-width: 440px) {
+  .info-plate-figure {
+    width: 100%;
+  }
+
+  .info-plate-triptych {
+    transform: scale(0.84);
+    transform-origin: left top;
+    margin-bottom: -34px;
+  }
+
+  .info-footer-peek {
+    right: 20px;
+  }
 }
 
 .info-kicker {
@@ -1305,7 +1670,7 @@ dialog.info-page::backdrop {
   display: grid;
   grid-template-columns: 230px minmax(0, 1fr);
   gap: 16px 40px;
-  align-items: start;
+  align-items: stretch;
 }
 
 @media (max-width: 768px) {
@@ -1733,7 +2098,18 @@ ui <- page_fluid(
     class = "atlas-topbar",
     div(
       class = "topbar-left",
-      span(class = "atlas-wordmark", "eBird Atlas"),
+      div(
+        class = "atlas-brand",
+        tags$img(
+          src = "atlas-bird.png",
+          alt = "Hermit Thrush emblem",
+          class = "atlas-logo",
+          width = 819,
+          height = 731,
+          decoding = "async"
+        ),
+        span(class = "atlas-wordmark", "eBird Atlas")
+      ),
       div(
         class = "search-inline",
         textInput(

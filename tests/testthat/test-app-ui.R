@@ -148,3 +148,38 @@ test_that("Info page dialog credits eBird citizen science, Gemini 4 Neon in Anti
   expect_match(css, "dialog\\.info-page::backdrop\\s*\\{[^}]*overflow:\\s*hidden;")
   expect_match(css, "dialog\\.info-page::backdrop\\s*\\{[^}]*overscroll-behavior:\\s*contain;")
 })
+
+test_that("Hermit Thrush logo precedes site title in topbar and powers creative Info page plates", {
+  app_env <- load_app_env()
+  rendered <- htmltools::renderTags(app_env$ui)
+  doc <- xml2::read_html(paste0("<html><body>", as.character(rendered$html), "</body></html>"))
+
+  expect_true(file.exists(file.path(APP_ROOT, "www", "atlas-bird.png")))
+
+  # Topbar brand lockup places the logo image directly before the eBird Atlas wordmark
+  brand <- xml2::xml_find_first(doc, "//header[contains(@class, 'atlas-topbar')]//*[contains(@class, 'atlas-brand')]")
+  expect_false(inherits(brand, "xml_missing"))
+  brand_children <- xml2::xml_children(brand)
+  expect_equal(xml2::xml_name(brand_children[[1]]), "img")
+  expect_equal(xml2::xml_attr(brand_children[[1]], "src"), "atlas-bird.png")
+  expect_equal(xml2::xml_attr(brand_children[[1]], "alt"), "Hermit Thrush emblem")
+  expect_match(xml2::xml_attr(brand_children[[2]], "class"), "atlas-wordmark")
+  expect_equal(xml2::xml_text(brand_children[[2]]), "eBird Atlas")
+
+  # Info dialog reuses atlas-bird.png across triptych slits, 4x plumage loupe, and footer peek
+  dlg <- xml2::xml_find_first(doc, "//dialog[@id='info_dialog']")
+  slit_imgs <- xml2::xml_find_all(dlg, ".//*[contains(@class, 'info-plate-slit')]//img[@src='atlas-bird.png']")
+  expect_equal(length(slit_imgs), 3L)
+
+  loupe_img <- xml2::xml_find_first(dlg, ".//*[contains(@class, 'info-loupe-lens')]//img[@src='atlas-bird.png']")
+  expect_false(inherits(loupe_img, "xml_missing"))
+
+  peek_img <- xml2::xml_find_first(dlg, ".//*[contains(@class, 'info-footer-peek')]//img[@src='atlas-bird.png']")
+  expect_false(inherits(peek_img, "xml_missing"))
+
+  all_info_imgs <- xml2::xml_find_all(dlg, ".//img[@src='atlas-bird.png']")
+  expect_equal(length(all_info_imgs), 5L)
+  expect_true(all(xml2::xml_attr(all_info_imgs, "alt") == ""))
+  expect_true(all(xml2::xml_attr(all_info_imgs, "loading") == "lazy"))
+  expect_true(all(xml2::xml_attr(all_info_imgs, "fetchpriority") == "low"))
+})
