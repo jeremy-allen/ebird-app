@@ -1457,107 +1457,6 @@ dialog.info-page::backdrop {
   }
 }
 
-/* Plate II: 4x circular naturalist loupe zoomed into abstract breast spotting */
-.info-loupe-study {
-  margin: 28px 0 0 0;
-  padding-top: 20px;
-  border-top: 1px solid var(--rule);
-  position: sticky;
-  top: 84px;
-}
-
-.info-loupe-lens {
-  position: relative;
-  width: 136px;
-  height: 136px;
-  border-radius: 50%;
-  overflow: hidden;
-  border: 1px solid var(--rule-strong);
-  background: var(--paper);
-}
-
-.info-loupe-lens::before,
-.info-loupe-lens::after {
-  content: '';
-  position: absolute;
-  z-index: 2;
-  pointer-events: none;
-  background: rgba(194, 65, 39, 0.58);
-}
-
-.info-loupe-lens::before {
-  top: 50%;
-  left: 6px;
-  right: 6px;
-  height: 1px;
-  background: linear-gradient(
-    to right,
-    rgba(194, 65, 39, 0.7) 0 10px,
-    transparent 10px calc(100% - 10px),
-    rgba(194, 65, 39, 0.7) calc(100% - 10px) 100%
-  );
-}
-
-.info-loupe-lens::after {
-  left: 50%;
-  top: 6px;
-  bottom: 6px;
-  width: 1px;
-  background: linear-gradient(
-    to bottom,
-    rgba(194, 65, 39, 0.7) 0 10px,
-    transparent 10px calc(100% - 10px),
-    rgba(194, 65, 39, 0.7) calc(100% - 10px) 100%
-  );
-}
-
-.info-loupe-ring {
-  position: absolute;
-  inset: 5px;
-  border-radius: 50%;
-  border: 1px solid rgba(20, 20, 19, 0.14);
-  z-index: 2;
-  pointer-events: none;
-}
-
-.info-loupe-img {
-  position: absolute;
-  width: 580px;
-  height: 518px;
-  max-width: none !important;
-  left: -373px;
-  top: -144px;
-  filter: contrast(1.08);
-  mix-blend-mode: multiply;
-  pointer-events: none;
-  user-select: none;
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .info-loupe-img {
-    transition: transform 700ms cubic-bezier(0.22, 1, 0.36, 1);
-  }
-
-  .info-loupe-study:hover .info-loupe-img {
-    transform: translate(-18px, -8px) scale(1.06);
-  }
-}
-
-.info-loupe-caption {
-  margin-top: 10px;
-  font-size: 9.5px;
-  line-height: 1.5;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: var(--ink-muted);
-}
-
-.info-loupe-caption strong {
-  display: block;
-  color: var(--ink-soft);
-  font-weight: 500;
-}
-
 /* Curiosity peek: tilted crown and eye resting flush on the footer hairline */
 .info-footer-peek {
   position: absolute;
@@ -1602,34 +1501,6 @@ dialog.info-page::backdrop {
   }
 }
 
-@media (max-width: 768px) {
-  .info-loupe-study {
-    position: static;
-    display: flex;
-    align-items: center;
-    gap: 16px;
-    margin-top: 18px;
-    padding-top: 16px;
-  }
-
-  .info-loupe-lens {
-    width: 96px;
-    height: 96px;
-    flex: 0 0 auto;
-  }
-
-  .info-loupe-img {
-    width: 410px;
-    height: 366px;
-    left: -264px;
-    top: -102px;
-  }
-
-  .info-loupe-caption {
-    margin-top: 0;
-  }
-}
-
 @media (max-width: 440px) {
   .info-plate-figure {
     width: 100%;
@@ -1670,7 +1541,7 @@ dialog.info-page::backdrop {
   display: grid;
   grid-template-columns: 230px minmax(0, 1fr);
   gap: 16px 40px;
-  align-items: stretch;
+  align-items: start;
 }
 
 @media (max-width: 768px) {

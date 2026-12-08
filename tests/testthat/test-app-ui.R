@@ -166,19 +166,16 @@ test_that("Hermit Thrush logo precedes site title in topbar and powers creative 
   expect_match(xml2::xml_attr(brand_children[[2]], "class"), "atlas-wordmark")
   expect_equal(xml2::xml_text(brand_children[[2]]), "eBird Atlas")
 
-  # Info dialog reuses atlas-bird.png across triptych slits, 4x plumage loupe, and footer peek
+  # Info dialog reuses atlas-bird.png across the hero triptych slits and footer peek
   dlg <- xml2::xml_find_first(doc, "//dialog[@id='info_dialog']")
   slit_imgs <- xml2::xml_find_all(dlg, ".//*[contains(@class, 'info-plate-slit')]//img[@src='atlas-bird.png']")
   expect_equal(length(slit_imgs), 3L)
-
-  loupe_img <- xml2::xml_find_first(dlg, ".//*[contains(@class, 'info-loupe-lens')]//img[@src='atlas-bird.png']")
-  expect_false(inherits(loupe_img, "xml_missing"))
 
   peek_img <- xml2::xml_find_first(dlg, ".//*[contains(@class, 'info-footer-peek')]//img[@src='atlas-bird.png']")
   expect_false(inherits(peek_img, "xml_missing"))
 
   all_info_imgs <- xml2::xml_find_all(dlg, ".//img[@src='atlas-bird.png']")
-  expect_equal(length(all_info_imgs), 5L)
+  expect_equal(length(all_info_imgs), 4L)
   expect_true(all(xml2::xml_attr(all_info_imgs, "alt") == ""))
   expect_true(all(xml2::xml_attr(all_info_imgs, "loading") == "lazy"))
   expect_true(all(xml2::xml_attr(all_info_imgs, "fetchpriority") == "low"))

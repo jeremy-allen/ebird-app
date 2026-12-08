@@ -217,7 +217,7 @@ build_info_dialog <- function() {
             ),
             tags$figcaption(
               class = "info-plate-caption",
-              span("Plate I · Catharus guttatus"),
+              span("Print Study · Catharus guttatus"),
               span("Hover to register")
             )
           )
@@ -329,29 +329,6 @@ build_info_dialog <- function() {
             tags$p(
               class = "info-section-note",
               "eBird Atlas imports these nine R packages directly. Each entry lists the installed version and formal citation."
-            ),
-            tags$figure(
-              class = "info-loupe-study",
-              `aria-hidden` = "true",
-              div(
-                class = "info-loupe-lens",
-                tags$img(
-                  src = "atlas-bird.png",
-                  alt = "",
-                  class = "info-loupe-img",
-                  width = 819,
-                  height = 731,
-                  loading = "lazy",
-                  fetchpriority = "low",
-                  decoding = "async"
-                ),
-                span(class = "info-loupe-ring")
-              ),
-              tags$figcaption(
-                class = "info-loupe-caption",
-                tags$strong("Plate II · 4× Loupe"),
-                "Breast spotting detail"
-              )
             )
           ),
           div(
