@@ -97,13 +97,13 @@ html, body {
 /* Top perimeter hairline bar */
 .atlas-topbar {
   width: 100%;
-  padding: 14px 36px;
+  padding: 8px 36px;
   border-bottom: 1px solid var(--rule);
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 12px 24px;
+  gap: 8px 20px;
 }
 
 @media (max-width: 640px) {
@@ -117,7 +117,7 @@ html, body {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 10px 24px;
+  gap: 8px 18px;
 }
 
 .atlas-brand {
@@ -128,9 +128,9 @@ html, body {
 
 .atlas-logo {
   display: block;
-  height: 30px;
+  height: 24px;
   width: auto;
-  margin: -5px 0;
+  margin: -3px 0;
   flex: 0 0 auto;
   user-select: none;
 }
@@ -157,8 +157,9 @@ html, body {
 
 .search-inline {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 12px;
+  gap: 8px 12px;
 }
 
 .search-inline .shiny-input-container {
@@ -176,18 +177,29 @@ html, body {
   font-family: var(--font-ui) !important;
   font-size: 13px !important;
   color: var(--ink) !important;
-  width: 225px;
+  width: 195px;
   height: auto !important;
   transition: border-color 150ms ease, width 200ms ease;
 }
 
 .search-inline input.form-control:focus {
   border-bottom-color: var(--ink) !important;
-  width: 260px;
+  width: 220px;
 }
 
 .search-inline input.form-control::placeholder {
   color: var(--ink-muted) !important;
+}
+
+.confirm-inline {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+}
+
+.confirm-inline:empty {
+  display: none;
 }
 
 .quiet-link-btn {
@@ -302,19 +314,20 @@ html, body {
   font-size: 12.5px;
 }
 
-/* Upper specimen band */
+/* Upper specimen bar (single compact row on desktop) */
 .specimen-band {
   width: 100%;
-  padding: 28px 36px 14px 36px;
+  padding: 8px 36px;
+  border-bottom: 1px solid var(--rule);
   display: flex;
   flex-wrap: wrap;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
-  gap: 20px 32px;
+  gap: 8px 24px;
 }
 
 .specimen-left {
-  flex: 1 1 420px;
+  flex: 1 1 260px;
   min-width: 0;
 }
 
@@ -322,58 +335,52 @@ html, body {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
-  gap: 6px 16px;
+  gap: 4px 12px;
 }
 
 .specimen-title {
   font-family: var(--font-display);
   font-style: normal;
   font-weight: 400;
-  font-size: clamp(34px, 4vw, 48px);
-  line-height: 1.06;
+  font-size: clamp(22px, 2.2vw, 28px);
+  line-height: 1.1;
   letter-spacing: -0.014em;
   color: var(--ink);
   margin: 0;
 }
 
 .specimen-id {
-  font-size: 12.5px;
+  font-size: 12px;
   font-weight: 500;
   letter-spacing: 0.06em;
   color: var(--accent-1);
+  white-space: nowrap;
 }
 
 .specimen-id-label {
   color: var(--ink-muted);
   font-weight: 400;
   letter-spacing: 0;
-  margin-right: 5px;
+  margin-right: 4px;
 }
 
-.specimen-sub-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 10px 20px;
-  margin-top: 10px;
-}
-
-.specimen-sci {
+.specimen-sci,
+.telemetry-sci {
   font-family: var(--font-display);
   font-style: italic;
-  font-size: 16px;
+  font-size: 14.5px;
   color: var(--ink-soft);
-  margin-right: 10px;
 }
 
 .specimen-family {
-  font-size: 13px;
+  font-size: 12.5px;
   color: var(--ink-muted);
 }
 
 .candidate-select-wrap {
   display: inline-block;
-  min-width: 240px;
+  min-width: 175px;
+  max-width: 230px;
 }
 
 .candidate-select-wrap .shiny-input-container {
@@ -387,11 +394,11 @@ html, body {
   border-bottom: 1px solid var(--rule-strong) !important;
   border-radius: 0 !important;
   box-shadow: none !important;
-  padding: 2px 24px 2px 2px !important;
+  padding: 2px 22px 2px 2px !important;
   font-family: var(--font-ui) !important;
   font-size: 12.5px !important;
   color: var(--ink) !important;
-  min-height: 28px !important;
+  min-height: 24px !important;
 }
 
 .editorial-cta {
@@ -399,11 +406,12 @@ html, body {
   color: var(--paper) !important;
   border: 1px solid var(--ink) !important;
   border-radius: 0 !important;
-  padding: 6px 15px !important;
+  padding: 3px 11px !important;
   font-family: var(--font-ui) !important;
   font-size: 12px !important;
   font-weight: 500 !important;
   letter-spacing: 0.02em;
+  white-space: nowrap;
   box-shadow: none !important;
   transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease;
 }
@@ -427,12 +435,11 @@ html, body {
 }
 
 .quick-examples {
-  display: flex;
+  display: inline-flex;
   flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-  margin-top: 10px;
-  font-size: 12.5px;
+  align-items: baseline;
+  gap: 6px 8px;
+  font-size: 12px;
   color: var(--ink-muted);
 }
 
@@ -441,7 +448,7 @@ html, body {
   border: none !important;
   padding: 0 !important;
   font-family: var(--font-ui) !important;
-  font-size: 12.5px !important;
+  font-size: 12px !important;
   color: var(--ink-soft) !important;
   text-decoration: underline;
   text-underline-offset: 4px;
@@ -454,28 +461,41 @@ html, body {
   text-decoration-color: var(--accent-1);
 }
 
-/* Right-aligned 3-line editorial controls */
+/* Right-aligned single-row editorial controls (wraps gracefully on smaller viewports) */
 .specimen-controls {
   display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 7px;
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px 14px;
   font-size: 12.5px;
   color: var(--ink-soft);
   flex-shrink: 0;
 }
 
-@media (max-width: 991px) {
+@media (max-width: 1080px) {
   .specimen-controls {
-    align-items: flex-start;
+    justify-content: flex-start;
   }
 }
 
 .control-line {
-  display: flex;
+  display: inline-flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px 16px;
+  gap: 6px 13px;
+}
+
+.control-sep {
+  color: rgba(20, 20, 19, 0.25);
+  user-select: none;
+}
+
+@media (max-width: 640px) {
+  .control-sep {
+    display: none;
+  }
 }
 
 .base-state-lock {
@@ -504,7 +524,7 @@ html, body {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px 15px;
+  gap: 6px 13px;
 }
 
 .specimen-controls .checkbox-inline,
@@ -598,9 +618,9 @@ html, body {
 
 .map-frame {
   width: 100%;
-  height: calc(100vh - 255px);
-  min-height: 500px;
-  max-height: 760px;
+  height: calc(100dvh - 135px);
+  min-height: 540px;
+  max-height: 900px;
   position: relative;
 }
 
@@ -749,6 +769,15 @@ html, body {
   line-height: 1.35;
   text-shadow: 0 1px 2px rgba(20, 20, 19, 0.45);
   pointer-events: none;
+}
+
+.photo-caption-sci {
+  display: block;
+  font-family: var(--font-display);
+  font-style: italic;
+  font-size: 13.5px;
+  color: #F4F3EC;
+  margin-bottom: 2px;
 }
 
 .photo-drag-hint {
@@ -2018,7 +2047,8 @@ ui <- page_fluid(
           value = "Red-breasted Nuthatch",
           placeholder = "Search bird name or eBird ID"
         ),
-        actionButton("search_btn", "Find", class = "btn quiet-link-btn")
+        actionButton("search_btn", "Find", class = "btn quiet-link-btn"),
+        uiOutput("confirm_controls", class = "confirm-inline")
       )
     ),
     div(
@@ -2049,7 +2079,7 @@ ui <- page_fluid(
 
   uiOutput("key_banner"),
 
-  # Upper specimen band: Cochin upright bird heading left + 3-line editorial controls right
+  # Upper specimen bar: single-row species heading left + single-row controls right
   tags$section(
     class = "specimen-band",
     div(
@@ -2069,19 +2099,20 @@ ui <- page_fluid(
           inline = TRUE
         )
       ),
-      div(
-        class = "window-line",
-        span("Window"),
-        radioButtons(
-          "days",
-          label = NULL,
-          choices = DAY_WINDOW_CHOICES,
-          selected = "30",
-          inline = TRUE
-        )
-      ),
+      span(class = "control-sep", `aria-hidden` = "true", "|"),
       div(
         class = "control-line",
+        div(
+          class = "window-line",
+          radioButtons(
+            "days",
+            label = NULL,
+            choices = DAY_WINDOW_CHOICES,
+            selected = "30",
+            inline = TRUE
+          )
+        ),
+        span(class = "control-sep", `aria-hidden` = "true", "|"),
         checkboxInput("public_only", "Public hotspots only", value = FALSE)
       )
     )
@@ -2247,43 +2278,10 @@ server <- function(input, output, session) {
     }
   })
 
-  # Upper left specimen header & explicit eBird ID confirmation
-  output$specimen_header <- renderUI({
+  # Inline species match selector + confirm button right beside Find in the topbar
+  output$confirm_controls <- renderUI({
     cands <- rv$candidates
-    if (is.null(cands)) {
-      return(tagList(
-        div(
-          class = "specimen-title-row",
-          tags$h1(class = "specimen-title", "Georgia Bird Sightings")
-        ),
-        div(
-          class = "specimen-sub-row",
-          span(class = "specimen-family", "Enter a bird name above and click Find to retrieve and confirm its official eBird species ID.")
-        ),
-        div(
-          class = "quick-examples",
-          span("Examples:"),
-          actionButton("try_rebnut", "Red-breasted Nuthatch", class = "btn quick-example-btn"),
-          span("·"),
-          actionButton("try_bnhnut", "Brown-headed Nuthatch", class = "btn quick-example-btn"),
-          span("·"),
-          actionButton("try_paibun", "Painted Bunting", class = "btn quick-example-btn")
-        )
-      ))
-    }
-
-    if (nrow(cands) == 0) {
-      return(tagList(
-        div(
-          class = "specimen-title-row",
-          tags$h1(class = "specimen-title", "No matching species")
-        ),
-        div(
-          class = "specimen-sub-row",
-          span(class = "specimen-family", paste0("No eBird taxonomy matches found for \"", rv$search_query, "\". Try a shorter common name or scientific name."))
-        )
-      ))
-    }
+    if (is.null(cands) || nrow(cands) == 0) return(NULL)
 
     cand <- selected_candidate()
     days_n <- active_days()
@@ -2296,44 +2294,65 @@ server <- function(input, output, session) {
       paste0(cands$common_name, " (", cands$species_code, ")")
     )
 
-    tax_meta <- paste(na.omit(c(cand$order, cand$family)), collapse = " · ")
-
     tagList(
-      div(
-        class = "specimen-title-row",
-        tags$h1(class = "specimen-title", cand$common_name),
-        span(
-          class = "specimen-id",
-          span(class = "specimen-id-label", "ID"),
-          cand$species_code
-        )
-      ),
-      div(
-        class = "specimen-sub-row",
-        span(
-          span(class = "specimen-sci", cand$sci_name),
-          span(class = "specimen-family", tax_meta)
-        ),
-        if (nrow(cands) > 1) {
-          div(
-            class = "candidate-select-wrap",
-            selectInput(
-              "candidate_code",
-              label = NULL,
-              choices = choices,
-              selected = cand$species_code
-            )
+      if (nrow(cands) > 1) {
+        div(
+          class = "candidate-select-wrap",
+          selectInput(
+            "candidate_code",
+            label = NULL,
+            choices = choices,
+            selected = cand$species_code
           )
-        },
-        actionButton(
-          "confirm_btn",
-          label = if (is_loaded) {
-            paste0("Confirmed · ", days_n, " days loaded")
-          } else {
-            paste0("Confirm ", cand$species_code, " & load ", days_n, " days")
-          },
-          class = paste("btn editorial-cta", if (is_loaded) "is-confirmed" else "")
         )
+      },
+      actionButton(
+        "confirm_btn",
+        label = if (is_loaded) {
+          paste0("Confirmed · ", days_n, "d")
+        } else {
+          paste0("Confirm ", cand$species_code, " · ", days_n, "d")
+        },
+        class = paste("btn editorial-cta", if (is_loaded) "is-confirmed" else "")
+      )
+    )
+  })
+
+  # Single-row upper-left specimen title & eBird ID
+  output$specimen_header <- renderUI({
+    cands <- rv$candidates
+    if (is.null(cands)) {
+      return(div(
+        class = "specimen-title-row",
+        tags$h1(class = "specimen-title", "Georgia Bird Sightings"),
+        div(
+          class = "quick-examples",
+          span("Try:"),
+          actionButton("try_rebnut", "Red-breasted Nuthatch", class = "btn quick-example-btn"),
+          span("·"),
+          actionButton("try_bnhnut", "Brown-headed Nuthatch", class = "btn quick-example-btn"),
+          span("·"),
+          actionButton("try_paibun", "Painted Bunting", class = "btn quick-example-btn")
+        )
+      ))
+    }
+
+    if (nrow(cands) == 0) {
+      return(div(
+        class = "specimen-title-row",
+        tags$h1(class = "specimen-title", "No matching species"),
+        span(class = "specimen-family", paste0("No matches for \"", rv$search_query, "\""))
+      ))
+    }
+
+    cand <- selected_candidate()
+    div(
+      class = "specimen-title-row",
+      tags$h1(class = "specimen-title", cand$common_name),
+      span(
+        class = "specimen-id",
+        span(class = "specimen-id-label", "ID"),
+        cand$species_code
       )
     )
   })
@@ -2596,6 +2615,7 @@ server <- function(input, output, session) {
         ),
         div(
           class = "photo-caption",
+          span(class = "photo-caption-sci", sp$sci_name),
           span(class = "photo-drag-hint", "Drag to inspect"),
           credit_el
         )
@@ -2611,14 +2631,25 @@ server <- function(input, output, session) {
     )
   })
 
-  # Bottom perimeter telemetry rail text
+  # Bottom perimeter telemetry rail text (carries scientific name & taxonomy out of the top chrome)
   output$telemetry_left <- renderUI({
     sp <- rv$confirmed_species
     df <- filtered_sightings()
     if (is.null(sp) || is.null(df)) {
+      cands <- rv$candidates
+      if (!is.null(cands) && nrow(cands) > 0) {
+        cand <- selected_candidate()
+        tax_meta <- paste(na.omit(c(cand$order, cand$family)), collapse = " · ")
+        return(span(
+          span(class = "telemetry-sci", cand$sci_name),
+          if (nzchar(tax_meta)) paste0(" · ", tax_meta) else "",
+          " · awaiting confirmation"
+        ))
+      }
       return(span("Georgia · awaiting confirmed species lookup"))
     }
 
+    tax_meta <- paste(na.omit(c(sp$order, sp$family)), collapse = " · ")
     regions_str <- paste(
       ifelse(rv$confirmed_regions == "US-GA", "Georgia", sub("^US-", "", rv$confirmed_regions)),
       collapse = ", "
@@ -2629,13 +2660,17 @@ server <- function(input, output, session) {
     n_pub <- sum(!df$location_private)
     latest <- if (n_locs > 0) df$recency_label[1] else "none"
 
-    span(paste0(
-      regions_str, " · ",
-      n_locs, ifelse(n_locs == 1, " location", " locations"), " · ",
-      n_birds, if (has_x) "+" else "", " birds · ",
-      n_pub, ifelse(n_pub == 1, " public hotspot", " public hotspots"), " · ",
-      "latest ", latest
-    ))
+    span(
+      span(class = "telemetry-sci", sp$sci_name),
+      if (nzchar(tax_meta)) paste0(" · ", tax_meta) else "",
+      paste0(
+        " · ", regions_str, " · ",
+        n_locs, ifelse(n_locs == 1, " location", " locations"), " · ",
+        n_birds, if (has_x) "+" else "", " birds · ",
+        n_pub, ifelse(n_pub == 1, " public hotspot", " public hotspots"), " · ",
+        "latest ", latest
+      )
+    )
   })
 
   # Filtered index rows

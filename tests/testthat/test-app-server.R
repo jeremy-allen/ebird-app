@@ -73,7 +73,8 @@ test_that("full workflow: taxonomy search, species confirmation, photo aperture,
 
     expect_equal(nrow(rv$candidates), 4L)
     expect_equal(rv$search_query, "Nuthatch")
-    expect_match(output$specimen_header$html, "Confirm ")
+    expect_match(output$confirm_controls$html, "Confirm ")
+    expect_match(output$telemetry_left$html, "awaiting confirmation")
 
     # 2. Select Brown-headed Nuthatch and confirm
     session$setInputs(candidate_code = "bnhnut")
@@ -93,14 +94,16 @@ test_that("full workflow: taxonomy search, species confirmation, photo aperture,
     expect_equal(unname(coords[1, "X"]), pts$lng[1])
     expect_equal(unname(coords[1, "Y"]), pts$lat[1])
 
-    # Photo aperture renders with hidden, non-focusable reopen button
+    # Photo aperture renders with hidden, non-focusable reopen button and scientific name caption
     photo_html <- output$photo_panel$html
     expect_match(photo_html, "photo-aperture")
     expect_match(photo_html, "data-species=\"bnhnut\"")
+    expect_match(photo_html, "Sitta pusilla")
     expect_match(photo_html, "aria-hidden=\"true\"")
     expect_match(photo_html, "tabindex=\"-1\"")
 
-    # Telemetry and Report Index reflect Georgia results (3 locations, 4+ birds, 2 public hotspots)
+    # Telemetry and Report Index reflect Georgia results and scientific name
+    expect_match(output$telemetry_left$html, "Sitta pusilla")
     expect_match(output$telemetry_left$html, "Georgia")
     expect_match(output$telemetry_left$html, "3 locations")
     expect_match(output$telemetry_left$html, "4\\+ birds")

@@ -25,7 +25,7 @@ test_that("UI renders all expected interactive inputs and Shiny outputs", {
   doc <- xml2::read_html(paste0("<html><body>", as.character(rendered$html), "</body></html>"))
 
   expected_ids <- c(
-    "bird_query", "search_btn", "basemap", "info_btn", "key_banner", "specimen_header",
+    "bird_query", "search_btn", "confirm_controls", "basemap", "info_btn", "key_banner", "specimen_header",
     "adjacent_states", "days", "public_only", "mapStage", "map",
     "photo_panel", "checklist_strip", "telemetry_left",
     "indexSection", "index_filter", "index_count", "report_index",
@@ -37,14 +37,30 @@ test_that("UI renders all expected interactive inputs and Shiny outputs", {
     expect_false(inherits(node, "xml_missing"), info = paste("Missing element with id:", id))
   }
 
+  # confirm_controls lives directly beside search_btn inside .search-inline in the topbar
+  confirm_node <- xml2::xml_find_first(doc, "//*[contains(@class, 'search-inline')]/*[@id='confirm_controls']")
+  expect_false(inherits(confirm_node, "xml_missing"))
+
   # photo_panel carries the photo-rail-clip overlay class
   photo_node <- xml2::xml_find_first(doc, "//*[@id='photo_panel']")
   expect_match(xml2::xml_attr(photo_node, "class"), "photo-rail-clip")
+
+  # specimen-controls keeps states on group 1 and days + public_only on group 2 in one horizontal row
+  ctrl_lines <- xml2::xml_find_all(doc, "//*[contains(@class, 'specimen-controls')]/*[contains(@class, 'control-line')]")
+  expect_equal(length(ctrl_lines), 2L)
+  expect_false(inherits(xml2::xml_find_first(ctrl_lines[[2]], ".//*[@id='days']"), "xml_missing"))
+  expect_false(inherits(xml2::xml_find_first(ctrl_lines[[2]], ".//*[@id='public_only']"), "xml_missing"))
 })
 
 test_that("map stage is edge-to-edge and photo aperture sits flush without container chrome, fades right, and stays within 35% width", {
   app_env <- load_app_env()
   css <- app_env$APP_CSS
+
+  # Specimen band uses compact single-row padding, hairline divider, and horizontal right controls
+  specimen_band_block <- regmatches(css, regexpr("\\.specimen-band\\s*\\{[^}]*\\}", css))
+  expect_match(specimen_band_block, "border-bottom:\\s*1px solid var\\(--rule\\);")
+  specimen_ctrl_block <- regmatches(css, regexpr("\\.specimen-controls\\s*\\{[^}]*\\}", css))
+  expect_match(specimen_ctrl_block, "flex-direction:\\s*row;")
 
   # Map stage spans edge-to-edge with zero outer padding
   map_stage_block <- regmatches(css, regexpr("\\.map-stage\\s*\\{[^}]*\\}", css))
