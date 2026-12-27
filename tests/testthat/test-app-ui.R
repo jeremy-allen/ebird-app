@@ -62,6 +62,9 @@ test_that("map stage is edge-to-edge and photo aperture sits flush without conta
   specimen_ctrl_block <- regmatches(css, regexpr("\\.specimen-controls\\s*\\{[^}]*\\}", css))
   expect_match(specimen_ctrl_block, "flex-direction:\\s*row;")
 
+  # Never hide empty confirm_controls with display: none (triggers Shiny suspendWhenHidden)
+  expect_false(grepl("\\.confirm-inline:empty\\s*\\{[^}]*display:\\s*none", css))
+
   # Map stage spans edge-to-edge with zero outer padding
   map_stage_block <- regmatches(css, regexpr("\\.map-stage\\s*\\{[^}]*\\}", css))
   expect_match(map_stage_block, "padding:\\s*0;")

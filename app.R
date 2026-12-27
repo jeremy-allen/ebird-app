@@ -198,10 +198,6 @@ html, body {
   gap: 6px 10px;
 }
 
-.confirm-inline:empty {
-  display: none;
-}
-
 .quiet-link-btn {
   background: transparent !important;
   border: none !important;
@@ -2317,6 +2313,7 @@ server <- function(input, output, session) {
       )
     )
   })
+  outputOptions(output, "confirm_controls", suspendWhenHidden = FALSE)
 
   # Single-row upper-left specimen title & eBird ID
   output$specimen_header <- renderUI({
