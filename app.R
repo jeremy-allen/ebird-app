@@ -1978,6 +1978,28 @@ $(document).on('click', '.index-row', function(e) {
   });
 })();
 
+// Report rendered map width so server-side fit_bounds/fly_to can pad cleanly around the 40% specimen photo
+(function() {
+  var lastWidth = 0;
+  var resizeTimer = null;
+  function reportMapWidth() {
+    var el = document.getElementById('map') || document.getElementById('mapStage');
+    if (!el || !window.Shiny || typeof Shiny.setInputValue !== 'function') return;
+    var w = Math.round(el.getBoundingClientRect().width);
+    if (w > 0 && w !== lastWidth) {
+      lastWidth = w;
+      Shiny.setInputValue('map_width', w);
+    }
+  }
+  $(document).on('shiny:connected', function() {
+    reportMapWidth();
+  });
+  window.addEventListener('resize', function() {
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(reportMapWidth, 150);
+  });
+})();
+
 // Native modal <dialog> Info page open trigger + closedby fallback
 (function() {
   $(document).on('click', '[data-open-info]', function(e) {
@@ -2464,11 +2486,32 @@ server <- function(input, output, session) {
       )
   }
 
+  # Asymmetric padding reserves the left ~36% for the specimen photo so plotted points
+  # automatically center inside the clear right side of the map on any screen width.
+  map_fit_padding <- function(has_photo = !is.null(isolate(rv$species_photo))) {
+    raw_w <- tryCatch(
+      isolate(input$map_width) %||% isolate(session$clientData$output_map_width),
+      error = function(e) NULL
+    )
+    map_w <- suppressWarnings(as.numeric(raw_w))
+    if (length(map_w) != 1L || is.na(map_w) || map_w <= 0) {
+      map_w <- 1200
+    }
+    edge_y <- if (map_w < 640) 36L else 55L
+    edge_r <- if (map_w < 640) 28L else 65L
+    left_pad <- if (isTRUE(has_photo)) {
+      max(edge_r, as.integer(round(map_w * 0.36)))
+    } else {
+      edge_r
+    }
+    list(top = edge_y, bottom = edge_y, right = edge_r, left = left_pad)
+  }
+
   output$map <- renderMaplibre({
     style_name <- input$basemap %||% "positron"
     m <- maplibre(
       style = carto_style(style_name),
-      center = c(-83.44, 32.84),
+      center = c(-85.2, 32.84),
       zoom = 6.3,
       projection = "mercator"
     ) |>
@@ -2478,11 +2521,12 @@ server <- function(input, output, session) {
 
     pts <- isolate(filtered_sf())
     if (!is.null(pts) && nrow(pts) > 0) {
+      pad <- map_fit_padding()
       m <- add_sightings_layer(m, pts)
       if (nrow(pts) == 1) {
-        m <- m |> fly_to(center = c(pts$lng[1], pts$lat[1]), zoom = 11)
+        m <- m |> fly_to(center = c(pts$lng[1], pts$lat[1]), zoom = 11, padding = pad)
       } else {
-        m <- m |> fit_bounds(pts, padding = 65, maxZoom = 12, animate = FALSE)
+        m <- m |> fit_bounds(pts, padding = pad, maxZoom = 12, animate = FALSE)
       }
     }
     m
@@ -2495,11 +2539,12 @@ server <- function(input, output, session) {
 
     if (is.null(pts) || nrow(pts) == 0) return()
 
+    pad <- map_fit_padding()
     proxy <- add_sightings_layer(proxy, pts)
     if (nrow(pts) == 1) {
-      proxy |> fly_to(center = c(pts$lng[1], pts$lat[1]), zoom = 11)
+      proxy |> fly_to(center = c(pts$lng[1], pts$lat[1]), zoom = 11, padding = pad)
     } else {
-      proxy |> fit_bounds(pts, padding = 65, maxZoom = 12, animate = TRUE)
+      proxy |> fit_bounds(pts, padding = pad, maxZoom = 12, animate = TRUE)
     }
   }, ignoreInit = TRUE)
 
@@ -2752,7 +2797,7 @@ server <- function(input, output, session) {
     req(nrow(match_row) == 1)
 
     maplibre_proxy("map") |>
-      fly_to(center = c(match_row$lng[1], match_row$lat[1]), zoom = 12)
+      fly_to(center = c(match_row$lng[1], match_row$lat[1]), zoom = 12, padding = map_fit_padding())
 
     load_checklist_inspector(
       sub_id     = match_row$sub_id[1],

@@ -246,3 +246,29 @@ test_that("checklist fetch errors render an inline error state in checklist_stri
     expect_match(output$checklist_strip$html, "500")
   })
 })
+
+test_that("map_fit_padding reserves left space for the specimen photo and adapts to map width", {
+  withr::local_envvar(EBIRD_KEY = "test-key")
+  shiny::testServer(APP_ROOT, {
+    # Before a photo is loaded, horizontal padding is symmetric
+    pad_none <- map_fit_padding()
+    expect_equal(pad_none$left, pad_none$right)
+    expect_equal(pad_none$right, 65L)
+
+    # With a photo on desktop width, left padding reserves ~36% for the specimen aperture
+    session$setInputs(map_width = 1400)
+    pad_desktop <- map_fit_padding(has_photo = TRUE)
+    expect_equal(pad_desktop$left, 504L)
+    expect_equal(pad_desktop$right, 65L)
+    expect_equal(pad_desktop$top, 55L)
+
+    # On narrow mobile viewports, padding scales down so left + right stays well below viewport width
+    session$setInputs(map_width = 400)
+    pad_mobile <- map_fit_padding(has_photo = TRUE)
+    expect_equal(pad_mobile$left, 144L)
+    expect_equal(pad_mobile$right, 28L)
+    expect_equal(pad_mobile$top, 36L)
+    expect_lt(pad_mobile$left + pad_mobile$right, 400L)
+  })
+})
+
