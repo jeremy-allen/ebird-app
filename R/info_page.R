@@ -1,5 +1,6 @@
 # Info page modal (<dialog>) for eBird Atlas:
 # - Thanks and explains eBird as a citizen science project with links
+# - Explains how Gemini Decision 2 aligns bird photos in the map frame
 # - Credits Gemini 4 Neon in Antigravity and Posit Connect Cloud hosting
 # - Lists formal citations for the nine R packages that eBird Atlas imports
 
@@ -73,7 +74,7 @@ get_package_citations <- function() {
     list(
       pkg      = "httr2",
       fallback = "1.3.0",
-      role     = "Requests data from the eBird, iNaturalist, and Wikipedia APIs",
+      role     = "Requests data from the eBird, iNaturalist, Wikipedia, and Gemini APIs",
       citation = "Wickham H (2026). httr2: Perform HTTP Requests and Process the Responses.",
       url      = "https://httr2.r-lib.org/"
     )
@@ -252,13 +253,37 @@ build_info_dialog <- function() {
           )
         ),
 
-        # Section 02: Gemini 4 Neon in Antigravity and Posit Connect Cloud hosting
+        # Section 02: How and why Gemini Decision 2 aligns species photos
+        tags$section(
+          class = "info-section",
+          `aria-labelledby` = "info_photo_heading",
+          div(
+            class = "info-section-label",
+            span(class = "info-section-num", "02"),
+            tags$h2(id = "info_photo_heading", class = "info-section-title", "Photo Framing")
+          ),
+          div(
+            class = "info-section-content",
+            tags$p(
+              class = "info-copy",
+              "Each bird photo sits in a narrow frame on the left side of the map. A center crop can miss the bird when the bird sits near one edge of the photo. To align the bird's eye with the visible center of the frame, eBird Atlas sends the photo URL to ",
+              tags$strong("Gemini Decision 2", .noWS = "after"),
+              "."
+            ),
+            tags$p(
+              class = "info-copy",
+              "The app asks the decision model three questions in one request: whether the bird's eye is visible, which of ten horizontal bands contains the eye, and which of ten vertical bands contains the eye. The model returns a probability for each band with zero generated text. A weighted average of those band scores gives the eye position. Skipping text generation makes this step fast, and checking each photo on demand removes the need for a preset list of birds."
+            )
+          )
+        ),
+
+        # Section 03: Gemini 4 Neon in Antigravity and Posit Connect Cloud hosting
         tags$section(
           class = "info-section",
           `aria-labelledby` = "info_build_heading",
           div(
             class = "info-section-label",
-            span(class = "info-section-num", "02"),
+            span(class = "info-section-num", "03"),
             tags$h2(id = "info_build_heading", class = "info-section-title", "Build & Hosting")
           ),
           div(
@@ -318,13 +343,13 @@ build_info_dialog <- function() {
           )
         ),
 
-        # Section 03: R packages cited
+        # Section 04: R packages cited
         tags$section(
           class = "info-section",
           `aria-labelledby` = "info_packages_heading",
           div(
             class = "info-section-label",
-            span(class = "info-section-num", "03"),
+            span(class = "info-section-num", "04"),
             tags$h2(id = "info_packages_heading", class = "info-section-title", "R Packages Cited"),
             tags$p(
               class = "info-section-note",

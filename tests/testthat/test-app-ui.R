@@ -150,6 +150,8 @@ test_that("Info page dialog credits eBird citizen science, Gemini 4 Neon in Anti
   expect_false(grepl("—", dlg_text, fixed = TRUE))
   expect_match(dlg_text, "citizen science", ignore.case = TRUE)
   expect_match(dlg_text, "Cornell Lab of Ornithology", fixed = TRUE)
+  expect_match(dlg_text, "Photo Framing", fixed = TRUE)
+  expect_match(dlg_text, "Gemini Decision 2", fixed = TRUE)
   expect_match(dlg_text, "Gemini 4 Neon", fixed = TRUE)
   expect_match(dlg_text, "Antigravity", fixed = TRUE)
   expect_match(dlg_text, "Posit Connect Cloud", fixed = TRUE)
