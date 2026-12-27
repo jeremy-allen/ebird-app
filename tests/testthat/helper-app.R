@@ -252,3 +252,31 @@ fixture_gemini_eye_raw <- function(eye_x = 360L, eye_y = 340L, found = TRUE) {
     )
   )
 }
+
+fixture_gemini_decision_eye_raw <- function(score_x = 3.15, score_y = 2.70, eye_visible = 0.96) {
+  list(
+    answers = list(
+      eye_visible = list(
+        type = "noul",
+        noul = eye_visible,
+        confidence = max(eye_visible, 1 - eye_visible)
+      ),
+      eye_x = list(
+        type = "score",
+        score = score_x,
+        confidence = 0.85
+      ),
+      eye_y = list(
+        type = "score",
+        score = score_y,
+        confidence = 0.84
+      )
+    ),
+    usage = list(
+      total_input_tokens = 680L,
+      total_output_tokens = 0L,
+      total_tokens = 680L
+    )
+  )
+}
+

@@ -29,6 +29,9 @@ build_offline_router <- function(counters = NULL) {
     if (grepl("inaturalist-open-data\\.s3\\.amazonaws\\.com", url)) {
       return(jpeg_response())
     }
+    if (grepl("generativelanguage\\.googleapis\\.com/v1beta/decisions", url)) {
+      return(json_response(fixture_gemini_decision_eye_raw(score_x = 3.30, score_y = 2.80, eye_visible = 0.96)))
+    }
     if (grepl("generativelanguage\\.googleapis\\.com/v1/interactions", url)) {
       return(json_response(fixture_gemini_eye_raw(eye_x = 380L, eye_y = 330L, found = TRUE)))
     }

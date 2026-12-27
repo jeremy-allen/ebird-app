@@ -360,25 +360,30 @@ test_that("fetch_species_photo() upgrades iNaturalist photo URLs and falls back 
   expect_null(fetch_species_photo("   "))
 })
 
-test_that("gemini_key_configured() and detect_bird_eye() locate, normalize, cache, and fall back gracefully", {
+test_that("gemini_key_configured() and detect_bird_eye() locate via gemini-decision-2, cache, and fall back gracefully", {
   clear_ebird_cache()
 
   withr::local_envvar(GEMINI_API_KEY = "")
   expect_false(gemini_key_configured())
   expect_null(detect_bird_eye("https://example.com/bird.jpg", "Red-breasted Nuthatch"))
 
-  withr::local_envvar(GEMINI_API_KEY = "  gem-test-key  ", GEMINI_MODEL = "")
+  withr::local_envvar(GEMINI_API_KEY = "  gem-test-key  ", GEMINI_MODEL = "", GEMINI_EYE_RESOLUTION = "")
   expect_true(gemini_key_configured())
 
+  # Fast path: direct HTTPS URI + medium resolution + 0 server-side image downloads
   img_calls <- 0L
   gemini_calls <- 0L
   httr2::local_mocked_responses(function(req) {
-    if (grepl("generativelanguage\\.googleapis\\.com/v1/interactions", req$url)) {
+    if (grepl("generativelanguage\\.googleapis\\.com/v1beta/decisions", req$url)) {
       gemini_calls <<- gemini_calls + 1L
       expect_equal(req$headers[["x-goog-api-key"]], "gem-test-key")
-      expect_equal(req$body$data$model, "gemini-helium")
-      expect_false(req$body$data$store)
-      return(json_response(fixture_gemini_eye_raw(eye_x = 365L, eye_y = 320L, found = TRUE)))
+      expect_equal(req$body$data$model, "gemini-decision-2")
+      expect_equal(req$body$data$input[[1]]$uri, "https://example.com/nuthatch_medium.jpg")
+      expect_equal(req$body$data$input[[1]]$mime_type, "image/jpeg")
+      expect_equal(req$body$data$input[[1]]$resolution, "medium")
+      expect_length(req$body$data$questions$eye_x$criteria, 10L)
+      expect_length(req$body$data$questions$eye_y$criteria, 10L)
+      return(json_response(fixture_gemini_decision_eye_raw(score_x = 3.15, score_y = 2.70, eye_visible = 0.96)))
     }
     img_calls <<- img_calls + 1L
     jpeg_response()
@@ -386,39 +391,127 @@ test_that("gemini_key_configured() and detect_bird_eye() locate, normalize, cach
 
   eye1 <- detect_bird_eye("https://example.com/nuthatch_medium.jpg", "Red-breasted Nuthatch")
   eye2 <- detect_bird_eye("https://example.com/nuthatch_medium.jpg", "Red-breasted Nuthatch")
-  expect_equal(img_calls, 1L)
+  expect_equal(img_calls, 0L)
   expect_equal(gemini_calls, 1L)
   expect_identical(eye1, eye2)
   expect_equal(eye1$focus_x, 0.365)
   expect_equal(eye1$focus_y, 0.32)
 
-  # Returns NULL without caching when Gemini reports found = FALSE
+  # Returns NULL without caching when eye_visible noul < 0.5
   clear_ebird_cache()
   httr2::local_mocked_responses(function(req) {
-    if (grepl("generativelanguage\\.googleapis\\.com", req$url)) {
-      return(json_response(fixture_gemini_eye_raw(eye_x = 500L, eye_y = 500L, found = FALSE)))
-    }
-    jpeg_response()
+    json_response(fixture_gemini_decision_eye_raw(score_x = 4.5, score_y = 4.5, eye_visible = 0.12))
   })
   expect_null(detect_bird_eye("https://example.com/no_bird.jpg"))
 
-  # fetch_species_photo() attaches focus_x/focus_y using compact medium URL while displaying large URL
+  # Falls back to inline base64 bytes when the URL has no image extension
   clear_ebird_cache()
-  analyzed_url <- NULL
+  img_calls <- 0L
+  saw_inline_data <- FALSE
+  httr2::local_mocked_responses(function(req) {
+    if (grepl("generativelanguage\\.googleapis\\.com/v1beta/decisions", req$url)) {
+      saw_inline_data <<- !is.null(req$body$data$input[[1]]$data)
+      return(json_response(fixture_gemini_decision_eye_raw(score_x = 4.5, score_y = 3.5, eye_visible = 0.92)))
+    }
+    img_calls <<- img_calls + 1L
+    jpeg_response()
+  })
+  eye_inline <- detect_bird_eye("https://example.com/photo?id=42")
+  expect_equal(img_calls, 1L)
+  expect_true(saw_inline_data)
+  expect_equal(eye_inline$focus_x, 0.5)
+  expect_equal(eye_inline$focus_y, 0.4)
+
+  # Explicit generative GEMINI_MODEL override routes to /v1/interactions
+  clear_ebird_cache()
+  withr::local_envvar(GEMINI_MODEL = "gemini-helium")
+  inter_calls <- 0L
+  httr2::local_mocked_responses(function(req) {
+    if (grepl("generativelanguage\\.googleapis\\.com/v1/interactions", req$url)) {
+      inter_calls <<- inter_calls + 1L
+      expect_equal(req$body$data$model, "gemini-helium")
+      expect_false(req$body$data$store)
+      return(json_response(fixture_gemini_eye_raw(eye_x = 410L, eye_y = 350L, found = TRUE)))
+    }
+    jpeg_response()
+  })
+  eye_gen <- detect_bird_eye("https://example.com/override.jpg", "Red-breasted Nuthatch")
+  expect_equal(inter_calls, 1L)
+  expect_equal(eye_gen$focus_x, 0.41)
+  expect_equal(eye_gen$focus_y, 0.35)
+
+  # fetch_species_photo() sends compact medium URL as URI while displaying large URL
+  clear_ebird_cache()
+  withr::local_envvar(GEMINI_MODEL = "")
+  analyzed_uri <- NULL
   httr2::local_mocked_responses(function(req) {
     if (grepl("api\\.inaturalist\\.org", req$url)) {
       return(json_response(fixture_inat_raw("Sitta canadensis", 14808L)))
     }
-    if (grepl("generativelanguage\\.googleapis\\.com", req$url)) {
-      return(json_response(fixture_gemini_eye_raw(eye_x = 410L, eye_y = 350L, found = TRUE)))
+    if (grepl("generativelanguage\\.googleapis\\.com/v1beta/decisions", req$url)) {
+      analyzed_uri <<- req$body$data$input[[1]]$uri
+      return(json_response(fixture_gemini_decision_eye_raw(score_x = 3.60, score_y = 3.00, eye_visible = 0.95)))
     }
-    analyzed_url <<- req$url
-    jpeg_response()
+    stop("Unexpected image download in direct-URI fast path: ", req$url)
   })
 
   ph <- fetch_species_photo("Sitta canadensis", "Red-breasted Nuthatch")
-  expect_match(analyzed_url, "medium\\.jpg$")
+  expect_match(analyzed_uri, "medium\\.jpg$")
   expect_match(ph$url, "large\\.jpg$")
   expect_equal(ph$focus_x, 0.41)
   expect_equal(ph$focus_y, 0.35)
 })
+
+test_that("fetch_sightings_and_photo() fetches sightings and species photo together and caches both", {
+  clear_ebird_cache()
+  withr::local_envvar(EBIRD_KEY = "test-key", GEMINI_API_KEY = "gem-test-key", GEMINI_MODEL = "")
+
+  hits <- list(ga = 0L, nc = 0L, inat = 0L, decisions = 0L)
+  httr2::local_mocked_responses(function(req) {
+    if (grepl("/data/obs/US-GA/recent/", req$url)) {
+      hits$ga <<- hits$ga + 1L
+      return(json_response(fixture_sightings_ga_raw()))
+    }
+    if (grepl("/data/obs/US-NC/recent/", req$url)) {
+      hits$nc <<- hits$nc + 1L
+      return(json_response(fixture_sightings_nc_raw()))
+    }
+    if (grepl("api\\.inaturalist\\.org/v1/taxa", req$url)) {
+      hits$inat <<- hits$inat + 1L
+      return(json_response(fixture_inat_raw("Sitta pusilla", 14807L)))
+    }
+    if (grepl("generativelanguage\\.googleapis\\.com/v1beta/decisions", req$url)) {
+      hits$decisions <<- hits$decisions + 1L
+      return(json_response(fixture_gemini_decision_eye_raw(score_x = 3.30, score_y = 2.80, eye_visible = 0.96)))
+    }
+    stop("Unexpected request: ", req$url)
+  })
+
+  res1 <- fetch_sightings_and_photo(
+    species_code = "bnhnut",
+    sci_name     = "Sitta pusilla",
+    common_name  = "Brown-headed Nuthatch",
+    regions      = c("US-GA", "US-NC"),
+    days         = 30L,
+    fetch_photo  = TRUE
+  )
+  expect_equal(nrow(res1$sightings), 4L)
+  expect_equal(res1$photo$source, "iNaturalist")
+  expect_equal(res1$photo$focus_x, 0.38)
+  expect_equal(res1$photo$focus_y, 0.33)
+  expect_equal(hits, list(ga = 1L, nc = 1L, inat = 1L, decisions = 1L))
+
+  # Repeat call hits caches with zero HTTP requests
+  res2 <- fetch_sightings_and_photo(
+    species_code = "bnhnut",
+    sci_name     = "Sitta pusilla",
+    common_name  = "Brown-headed Nuthatch",
+    regions      = c("US-GA", "US-NC"),
+    days         = 30L,
+    fetch_photo  = TRUE
+  )
+  expect_equal(nrow(res2$sightings), 4L)
+  expect_identical(res2$photo, res1$photo)
+  expect_equal(hits, list(ga = 1L, nc = 1L, inat = 1L, decisions = 1L))
+})
+

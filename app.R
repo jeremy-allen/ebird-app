@@ -2393,15 +2393,26 @@ server <- function(input, output, session) {
     )
   })
 
-  # Shared loader for Georgia + any checked adjacent states (cached per region)
+  # Shared loader for Georgia + any checked adjacent states (cached per region).
+  # Runs eBird region requests and iNaturalist photo lookup in parallel when the species changes.
   load_sightings_for_regions <- function(cand, regions, lookback_days) {
     region_labels <- paste(sub("^US-", "", regions), collapse = ", ")
+    species_changed <- is.null(rv$confirmed_species) ||
+      !identical(rv$confirmed_species$species_code, cand$species_code)
+
     withProgress(
       message = paste0("Loading ", lookback_days, "-day reports for ", cand$common_name, " (", region_labels, ")..."),
       value = 0.5,
       {
-        df <- tryCatch(
-          fetch_multi_region_sightings(cand$species_code, regions = regions, days = lookback_days),
+        loaded <- tryCatch(
+          fetch_sightings_and_photo(
+            species_code = cand$species_code,
+            sci_name     = cand$sci_name,
+            common_name  = cand$common_name,
+            regions      = regions,
+            days         = lookback_days,
+            fetch_photo  = species_changed
+          ),
           error = function(e) {
             showNotification(paste("eBird sightings error:", conditionMessage(e)), type = "error", duration = 8)
             NULL
@@ -2410,10 +2421,8 @@ server <- function(input, output, session) {
       }
     )
 
-    if (!is.null(df)) {
-      species_changed <- is.null(rv$confirmed_species) ||
-        !identical(rv$confirmed_species$species_code, cand$species_code)
-
+    if (!is.null(loaded)) {
+      df <- loaded$sightings
       rv$confirmed_species <- cand
       rv$confirmed_regions <- regions
       rv$confirmed_days    <- lookback_days
@@ -2423,7 +2432,7 @@ server <- function(input, output, session) {
       rv$checklist_error   <- NULL
 
       if (species_changed) {
-        rv$species_photo <- fetch_species_photo(cand$sci_name, cand$common_name)
+        rv$species_photo <- loaded$photo
       }
 
       if (nrow(df) == 0) {
