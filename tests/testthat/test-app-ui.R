@@ -52,7 +52,7 @@ test_that("UI renders all expected interactive inputs and Shiny outputs", {
   expect_false(inherits(xml2::xml_find_first(ctrl_lines[[2]], ".//*[@id='public_only']"), "xml_missing"))
 })
 
-test_that("map stage is edge-to-edge and photo aperture sits flush without container chrome, fades right, and stays within 35% width", {
+test_that("map stage is edge-to-edge and photo aperture sits flush without container chrome, fades right, and stays within 40% width", {
   app_env <- load_app_env()
   css <- app_env$APP_CSS
 
@@ -74,12 +74,13 @@ test_that("map stage is edge-to-edge and photo aperture sits flush without conta
   expect_match(rail_block, "overflow:\\s*hidden;")
   expect_match(rail_block, "clip-path:\\s*inset\\(0\\);")
 
-  # Borderless flush aperture matches map top/left/bottom, caps width at 35%, and removes box chrome
+  # Borderless flush aperture matches map top/left/bottom, caps width at 40%, and removes box chrome
   aperture_block <- regmatches(css, regexpr("\\.photo-aperture\\s*\\{[^}]*\\}", css))
   expect_match(aperture_block, "top:\\s*0;")
   expect_match(aperture_block, "left:\\s*0;")
   expect_match(aperture_block, "bottom:\\s*0;")
-  expect_match(aperture_block, "max-width:\\s*35%;")
+  expect_match(aperture_block, "width:\\s*40%;")
+  expect_match(aperture_block, "max-width:\\s*40%;")
   expect_match(aperture_block, "background:\\s*transparent;")
   expect_match(aperture_block, "border:\\s*none;")
   expect_match(aperture_block, "box-shadow:\\s*none;")

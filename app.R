@@ -648,8 +648,8 @@ html, body {
   top: 0;
   left: 0;
   bottom: 0;
-  width: min(35%, clamp(200px, 30%, 420px));
-  max-width: 35%;
+  width: 40%;
+  max-width: 40%;
   background: transparent;
   border: none;
   box-shadow: none;
