@@ -48,8 +48,8 @@ test_that("initial server state renders landing header, awaiting telemetry, and 
   shiny::testServer(APP_ROOT, {
     expect_match(output$specimen_header$html, "Georgia Bird Sightings")
     expect_match(output$specimen_header$html, "Brown-headed Nuthatch")
-    expect_match(output$telemetry_left$html, "awaiting confirmed species lookup")
-    expect_match(output$report_index$html, "Confirm a bird species above")
+    expect_match(output$telemetry_left$html, "look up a species to plot sightings")
+    expect_match(output$report_index$html, "plot its sightings to populate the report index")
     expect_null(output$photo_panel)
     expect_null(output$checklist_strip)
   })
@@ -73,10 +73,10 @@ test_that("full workflow: taxonomy search, species confirmation, photo aperture,
 
     expect_equal(nrow(rv$candidates), 4L)
     expect_equal(rv$search_query, "Nuthatch")
-    expect_match(output$confirm_controls$html, "Confirm ")
-    expect_match(output$telemetry_left$html, "awaiting confirmation")
+    expect_match(output$confirm_controls$html, "Plot sightings")
+    expect_match(output$telemetry_left$html, "ready to plot")
 
-    # 2. Select Brown-headed Nuthatch and confirm
+    # 2. Select Brown-headed Nuthatch and plot sightings
     session$setInputs(candidate_code = "bnhnut")
     expect_equal(selected_candidate()$species_code, "bnhnut")
 
@@ -85,6 +85,7 @@ test_that("full workflow: taxonomy search, species confirmation, photo aperture,
     expect_equal(rv$confirmed_species$species_code, "bnhnut")
     expect_equal(nrow(rv$sightings), 3L)
     expect_equal(counters$photo, 1L)
+    expect_match(output$confirm_controls$html, "Plotted · 30d")
 
     # Verify sf object coordinate order (lng, lat) and CRS 4326
     pts <- filtered_sf()

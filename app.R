@@ -418,15 +418,27 @@ html, body {
   color: #FFFFFF !important;
 }
 
+.editorial-cta.editorial-cta-secondary {
+  background: transparent !important;
+  color: var(--ink) !important;
+  border-color: var(--rule-strong) !important;
+}
+
+.editorial-cta.editorial-cta-secondary:hover {
+  background: transparent !important;
+  color: var(--accent-1) !important;
+  border-color: var(--accent-1) !important;
+}
+
 .editorial-cta.is-confirmed {
   background: transparent !important;
-  color: var(--ink-soft) !important;
-  border-color: var(--rule-strong) !important;
+  color: var(--ink-muted) !important;
+  border-color: var(--rule) !important;
 }
 
 .editorial-cta.is-confirmed:hover {
   color: var(--ink) !important;
-  border-color: var(--ink) !important;
+  border-color: var(--rule-strong) !important;
   background: transparent !important;
 }
 
@@ -2043,7 +2055,7 @@ ui <- page_fluid(
           value = "Red-breasted Nuthatch",
           placeholder = "Search bird name or eBird ID"
         ),
-        actionButton("search_btn", "Find", class = "btn quiet-link-btn"),
+        actionButton("search_btn", "Look up", class = "btn editorial-cta editorial-cta-secondary"),
         uiOutput("confirm_controls", class = "confirm-inline")
       )
     ),
@@ -2305,9 +2317,9 @@ server <- function(input, output, session) {
       actionButton(
         "confirm_btn",
         label = if (is_loaded) {
-          paste0("Confirmed · ", days_n, "d")
+          paste0("Plotted · ", days_n, "d")
         } else {
-          paste0("Confirm ", cand$species_code, " · ", days_n, "d")
+          "Plot sightings"
         },
         class = paste("btn editorial-cta", if (is_loaded) "is-confirmed" else "")
       )
@@ -2640,10 +2652,10 @@ server <- function(input, output, session) {
         return(span(
           span(class = "telemetry-sci", cand$sci_name),
           if (nzchar(tax_meta)) paste0(" · ", tax_meta) else "",
-          " · awaiting confirmation"
+          " · ready to plot"
         ))
       }
-      return(span("Georgia · awaiting confirmed species lookup"))
+      return(span("Georgia · look up a species to plot sightings"))
     }
 
     tax_meta <- paste(na.omit(c(sp$order, sp$family)), collapse = " · ")
@@ -2693,7 +2705,7 @@ server <- function(input, output, session) {
   output$report_index <- renderUI({
     df <- index_filtered_df()
     if (is.null(rv$confirmed_species)) {
-      return(div(class = "index-empty", "Confirm a bird species above to populate the report index."))
+      return(div(class = "index-empty", "Look up a bird species above and plot its sightings to populate the report index."))
     }
     if (is.null(df) || nrow(df) == 0) {
       return(div(class = "index-empty", "No matching reports for the current region and filter settings."))
