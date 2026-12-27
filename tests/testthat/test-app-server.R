@@ -26,6 +26,12 @@ build_offline_router <- function(counters = NULL) {
     if (grepl("inaturalist\\.org/v1/taxa", url)) {
       return(json_response(fixture_inat_raw("Sitta pusilla", 14807L)))
     }
+    if (grepl("inaturalist-open-data\\.s3\\.amazonaws\\.com", url)) {
+      return(jpeg_response())
+    }
+    if (grepl("generativelanguage\\.googleapis\\.com/v1/interactions", url)) {
+      return(json_response(fixture_gemini_eye_raw(eye_x = 380L, eye_y = 330L, found = TRUE)))
+    }
     stop("Unexpected HTTP request in offline test: ", url)
   }
 }
@@ -56,7 +62,7 @@ test_that("initial server state renders landing header, awaiting telemetry, and 
 })
 
 test_that("full workflow: taxonomy search, species confirmation, photo aperture, region/window updates, and filtering", {
-  withr::local_envvar(EBIRD_KEY = "test-key")
+  withr::local_envvar(EBIRD_KEY = "test-key", GEMINI_API_KEY = "test-gemini-key")
   counters <- as.environment(list(taxonomy = 0L, ga = 0L, nc = 0L, checklist = 0L, photo = 0L))
   httr2::local_mocked_responses(build_offline_router(counters))
 
@@ -95,10 +101,12 @@ test_that("full workflow: taxonomy search, species confirmation, photo aperture,
     expect_equal(unname(coords[1, "X"]), pts$lng[1])
     expect_equal(unname(coords[1, "Y"]), pts$lat[1])
 
-    # Photo aperture renders with hidden, non-focusable reopen button and scientific name caption
+    # Photo aperture renders with hidden, non-focusable reopen button, scientific name, and eye focus coords
     photo_html <- output$photo_panel$html
     expect_match(photo_html, "photo-aperture")
     expect_match(photo_html, "data-species=\"bnhnut\"")
+    expect_match(photo_html, "data-focus-x=\"0\\.3800\"")
+    expect_match(photo_html, "data-focus-y=\"0\\.3300\"")
     expect_match(photo_html, "Sitta pusilla")
     expect_match(photo_html, "aria-hidden=\"true\"")
     expect_match(photo_html, "tabindex=\"-1\"")

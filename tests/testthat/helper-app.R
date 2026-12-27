@@ -224,3 +224,31 @@ fixture_wikipedia_raw <- function() {
     )
   )
 }
+
+jpeg_response <- function(bytes = as.raw(c(0xff, 0xd8, 0xff, 0xd9)), status = 200L) {
+  httr2::response(
+    status_code = status,
+    headers = list("Content-Type" = "image/jpeg"),
+    body = bytes
+  )
+}
+
+fixture_gemini_eye_raw <- function(eye_x = 360L, eye_y = 340L, found = TRUE) {
+  payload <- jsonlite::toJSON(
+    list(eye_x = eye_x, eye_y = eye_y, found = found),
+    auto_unbox = TRUE
+  )
+  list(
+    id = "v1_test_interaction",
+    status = "completed",
+    model = "gemini-helium",
+    steps = list(
+      list(
+        type = "model_output",
+        content = list(
+          list(type = "text", text = as.character(payload))
+        )
+      )
+    )
+  )
+}

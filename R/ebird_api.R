@@ -458,9 +458,151 @@ fetch_checklist_details <- function(sub_id, species_code) {
   details
 }
 
+gemini_key_configured <- function() {
+  nzchar(trimws(Sys.getenv("GEMINI_API_KEY")))
+}
+
+# Extract the trailing model_output text from a Gemini Interactions API v1 response.
+.extract_interaction_text <- function(resp_body) {
+  steps <- resp_body$steps %||% list()
+  if (length(steps) == 0) return(NULL)
+  for (i in rev(seq_along(steps))) {
+    step <- steps[[i]]
+    if (identical(step$type, "model_output")) {
+      content <- step$content %||% list()
+      texts <- vapply(content, function(item) {
+        if (identical(item$type, "text") && !is.null(item$text)) {
+          as.character(item$text)
+        } else {
+          ""
+        }
+      }, character(1))
+      joined <- trimws(paste(texts[nzchar(texts)], collapse = ""))
+      if (nzchar(joined)) return(joined)
+    }
+  }
+  NULL
+}
+
+# Locate the bird's visible eye (or head center) in normalized [0, 1] coordinates
+# via the Gemini Interactions API v1 (cached per image URL; silently returns NULL
+# when GEMINI_API_KEY is unset or on any request/parsing failure).
+detect_bird_eye <- function(image_url, common_name = NULL) {
+  api_key <- trimws(Sys.getenv("GEMINI_API_KEY"))
+  url <- trimws(as.character(image_url %||% ""))
+  if (!nzchar(api_key) || !nzchar(url)) return(NULL)
+
+  cache_key <- paste0("eye_", url)
+  if (exists(cache_key, envir = .ebird_cache, inherits = FALSE)) {
+    return(get(cache_key, envir = .ebird_cache, inherits = FALSE))
+  }
+
+  model <- trimws(Sys.getenv("GEMINI_MODEL"))
+  if (!nzchar(model)) model <- "gemini-helium"
+
+  result <- tryCatch({
+    img_resp <- request(url) |>
+      req_headers("User-Agent" = "ebird-atlas-shiny/1.0") |>
+      req_timeout(8) |>
+      req_perform()
+
+    raw_bytes <- resp_body_raw(img_resp)
+    if (length(raw_bytes) == 0 || length(raw_bytes) > 10 * 1024 * 1024) {
+      return(NULL)
+    }
+
+    mime_type <- tolower(resp_content_type(img_resp))
+    allowed_mimes <- c("image/jpeg", "image/png", "image/webp", "image/gif")
+    if (!mime_type %in% allowed_mimes) {
+      if (grepl("^image/", mime_type)) {
+        mime_type <- "image/jpeg"
+      } else {
+        return(NULL)
+      }
+    }
+
+    img_b64 <- gsub("[\r\n]", "", base64enc::base64encode(raw_bytes))
+    bird_label <- trimws(as.character(common_name %||% ""))
+    subject <- if (nzchar(bird_label)) paste0("the ", bird_label) else "the primary bird"
+    prompt <- paste0(
+      "Locate the visible eye of ", subject, " in this photograph ",
+      "(if the eye is hidden or turned away, use the center of the bird's head). ",
+      "Return eye_x and eye_y as integers normalized to 0-1000 where ",
+      "eye_x = 0 is the left edge, eye_x = 1000 is the right edge, ",
+      "eye_y = 0 is the top edge, and eye_y = 1000 is the bottom edge."
+    )
+
+    body <- list(
+      model = model,
+      store = FALSE,
+      input = list(
+        list(type = "text", text = prompt),
+        list(type = "image", data = img_b64, mime_type = mime_type)
+      ),
+      generation_config = list(
+        thinking_level = "low"
+      ),
+      response_format = list(
+        type = "text",
+        mime_type = "application/json",
+        schema = list(
+          type = "object",
+          properties = list(
+            eye_x = list(
+              type = "integer",
+              description = "Horizontal coordinate of the bird's eye normalized to 0-1000 (left to right)."
+            ),
+            eye_y = list(
+              type = "integer",
+              description = "Vertical coordinate of the bird's eye normalized to 0-1000 (top to bottom)."
+            ),
+            found = list(
+              type = "boolean",
+              description = "True if the bird's eye or head was located."
+            )
+          ),
+          required = c("eye_x", "eye_y", "found")
+        )
+      )
+    )
+
+    resp_json <- request("https://generativelanguage.googleapis.com/v1/interactions") |>
+      req_headers("x-goog-api-key" = api_key) |>
+      req_body_json(body, auto_unbox = TRUE) |>
+      req_timeout(15) |>
+      req_perform() |>
+      resp_body_json(simplifyVector = FALSE)
+
+    txt <- .extract_interaction_text(resp_json)
+    if (is.null(txt)) return(NULL)
+
+    parsed <- jsonlite::fromJSON(txt, simplifyVector = TRUE)
+    if (!isTRUE(parsed$found)) return(NULL)
+
+    ex <- suppressWarnings(as.numeric(parsed$eye_x))
+    ey <- suppressWarnings(as.numeric(parsed$eye_y))
+    if (length(ex) != 1L || length(ey) != 1L || is.na(ex) || is.na(ey)) return(NULL)
+    if (ex < 0 || ex > 1000 || ey < 0 || ey > 1000) return(NULL)
+
+    list(
+      focus_x = max(0.05, min(0.95, round(ex / 1000, 4))),
+      focus_y = max(0.05, min(0.95, round(ey / 1000, 4)))
+    )
+  }, error = function(e) {
+    message("detect_bird_eye fallback: ", conditionMessage(e))
+    NULL
+  })
+
+  if (!is.null(result)) {
+    assign(cache_key, result, envir = .ebird_cache)
+  }
+  result
+}
+
 # Fetch a high-res species photograph via iNaturalist API v1 (with Wikipedia REST API fallback).
 # eBird API v2 and Birds of the World do not expose public photo endpoints, so we match
 # on the bird's scientific name from eBird's taxonomy (no extra API key required).
+# When GEMINI_API_KEY is configured, also detects normalized eye coordinates for framing.
 fetch_species_photo <- function(sci_name, common_name = NULL) {
   sci <- trimws(as.character(sci_name %||% ""))
   if (!nzchar(sci)) return(NULL)
@@ -469,6 +611,8 @@ fetch_species_photo <- function(sci_name, common_name = NULL) {
   if (exists(cache_key, envir = .ebird_cache, inherits = FALSE)) {
     return(get(cache_key, envir = .ebird_cache, inherits = FALSE))
   }
+
+  analysis_url <- NULL
 
   # 1. Primary: iNaturalist public REST API v1 (/v1/taxa)
   photo <- tryCatch({
@@ -487,6 +631,7 @@ fetch_species_photo <- function(sci_name, common_name = NULL) {
       p <- hit$default_photo
       raw_url <- as.character(p$medium_url %||% p$url %||% "")
       if (nzchar(raw_url)) {
+        analysis_url <- raw_url
         large_url <- sub("(square|small|medium)(\\.[a-zA-Z]+)$", "large\\2", raw_url)
         attr_txt <- trimws(as.character(p$attribution %||% ""))
         # Shorten noisy "(c) Name, some rights reserved (CC BY-NC), uploaded by Name"
@@ -520,6 +665,8 @@ fetch_species_photo <- function(sci_name, common_name = NULL) {
 
         img_url <- as.character(w$originalimage$source %||% w$thumbnail$source %||% "")
         if (nzchar(img_url)) {
+          thumb_url <- as.character(w$thumbnail$source %||% "")
+          analysis_url <- if (nzchar(thumb_url)) thumb_url else img_url
           list(
             url         = img_url,
             attribution = "Wikimedia Commons",
@@ -535,6 +682,11 @@ fetch_species_photo <- function(sci_name, common_name = NULL) {
   }
 
   if (!is.null(photo)) {
+    eye <- detect_bird_eye(analysis_url %||% photo$url, common_name = common_name)
+    if (!is.null(eye)) {
+      photo$focus_x <- eye$focus_x
+      photo$focus_y <- eye$focus_y
+    }
     assign(cache_key, photo, envir = .ebird_cache)
   }
   photo

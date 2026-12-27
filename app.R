@@ -1871,9 +1871,14 @@ $(document).on('click', '.index-row', function(e) {
       img.style.height = state.drawH.toFixed(1) + 'px';
 
       if (center) {
-        // Center the subject in the crisp left portion before the right-edge fade begins
-        state.tx = -(state.drawW / 2 - state.portalW * 0.42);
-        state.ty = -(state.drawH - state.portalH) / 2;
+        var fx = parseFloat(img.dataset.focusX);
+        var fy = parseFloat(img.dataset.focusY);
+        var hasEye = isFinite(fx) && isFinite(fy);
+        if (!isFinite(fx)) fx = 0.5;
+        if (!isFinite(fy)) fy = 0.5;
+        // Align the bird's eye (or image center fallback) with the visible horizontal center of the port
+        state.tx = -(state.drawW * fx - state.portalW * 0.42);
+        state.ty = -(state.drawH * fy - state.portalH * (hasEye ? 0.44 : 0.5));
       }
       applyTransform();
       img.classList.add('is-ready');
@@ -2619,7 +2624,9 @@ server <- function(input, output, session) {
             src = photo$url,
             alt = paste(sp$common_name, "photograph"),
             class = "photo-pan-img",
-            draggable = "false"
+            draggable = "false",
+            `data-focus-x` = if (!is.null(photo$focus_x)) sprintf("%.4f", photo$focus_x) else NULL,
+            `data-focus-y` = if (!is.null(photo$focus_y)) sprintf("%.4f", photo$focus_y) else NULL
           )
         ),
         div(

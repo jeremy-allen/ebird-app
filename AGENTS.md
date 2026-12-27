@@ -59,16 +59,17 @@ Run the test suite after every change. Tests mock all HTTP requests via `httr2::
   - `GET /ref/taxonomy/ebird?fmt=json` — full taxonomy (~18k taxa), cached in `.ebird_cache$taxonomy` for the worker lifetime.
   - `GET /data/obs/{region}/recent/{species_code}?back={days}` — latest sighting per unique location (`days` clamped to `1..30`), cached per `(species_code, region, days)` for 10 minutes (`cache_ttl_sec = 600`), including empty results.
   - `GET /product/checklist/view/{sub_id}` — checklist metadata and observer comments, cached per `(sub_id, species_code)` for the worker lifetime.
-- **Species photographs** (matched by scientific name; no API key required; custom header `User-Agent: ebird-atlas-shiny/1.0`):
-  - Primary: iNaturalist API v1 (`GET https://api.inaturalist.org/v1/taxa`), upgrading photograph URLs to `large`.
+- **Species photographs & optional eye-alignment** (matched by scientific name; custom header `User-Agent: ebird-atlas-shiny/1.0`):
+  - Primary: iNaturalist API v1 (`GET https://api.inaturalist.org/v1/taxa`), upgrading display photograph URLs to `large`.
   - Fallback: Wikipedia REST API v1 (`GET https://en.wikipedia.org/api/rest_v1/page/summary/{slug}`).
-  - Non-null results are cached per scientific name for the worker lifetime.
+  - Optional eye detection (`detect_bird_eye()`): When `GEMINI_API_KEY` is set, sends the compact `medium`/thumbnail image inline to `POST https://generativelanguage.googleapis.com/v1/interactions` (`gemini-helium` default, overridable via `GEMINI_MODEL`, `thinking_level = "low"`, `store = FALSE`) to get normalized `[0, 1]` `focus_x` / `focus_y` coordinates of the bird's eye; silently falls back to center (`0.5`) when unset or on error.
+  - Non-null results are cached per scientific name (and per image URL for eye coordinates) for the worker lifetime.
 
 ### Client-Side JavaScript (`INTERACTION_JS`)
 
 - Enter in `#bird_query` clicks `#search_btn`.
 - Clicking `.index-row` (outside `<a>` links) sends `Shiny.setInputValue('index_row_click', { sub_id, nonce })` and smooth-scrolls to `#mapStage`.
-- A `shiny:value` listener on `photo_panel` initializes the sliding flush borderless specimen photo aperture on the left edge of the map (capped at 35% map width with a right-edge transparency mask, clamped pointer drag-to-pan, double-click to recenter, hide/reopen toggle).
+- A `shiny:value` listener on `photo_panel` initializes the sliding flush borderless specimen photo aperture on the left edge of the map (capped at 35% map width with a right-edge transparency mask, aligning `data-focus-x`/`data-focus-y` to the visible horizontal center, clamped pointer drag-to-pan, double-click to recenter, hide/reopen toggle).
 
 ## Design & Styling Conventions
 
