@@ -107,7 +107,7 @@ html, body {
 }
 
 @media (max-width: 640px) {
-  .atlas-topbar, .specimen-band, .map-stage, .note-strip, .telemetry-rail, .index-section, .atlas-footer, .info-topbar, .info-body, .info-footer {
+  .atlas-topbar, .specimen-band, .note-strip, .telemetry-rail, .index-section, .atlas-footer, .info-topbar, .info-body, .info-footer {
     padding-left: 20px !important;
     padding-right: 20px !important;
   }
@@ -590,10 +590,10 @@ html, body {
   text-underline-offset: 4px;
 }
 
-/* Expansive borderless WebGL map stage on museum off-white */
+/* Edge-to-edge borderless WebGL map stage on museum off-white */
 .map-stage {
   width: 100%;
-  padding: 4px 36px 0 36px;
+  padding: 0;
 }
 
 .map-frame {
@@ -604,7 +604,7 @@ html, body {
   position: relative;
 }
 
-/* Floating 15% museum specimen photo aperture on the left side of the map */
+/* Flush borderless specimen photo aperture on the left edge of the map */
 .photo-rail-clip {
   position: absolute;
   inset: 0;
@@ -617,19 +617,18 @@ html, body {
 .photo-aperture {
   pointer-events: none;
   position: absolute;
-  top: 14px;
-  left: 14px;
-  bottom: 14px;
-  width: 15%;
-  min-width: 150px;
-  max-width: 245px;
-  background: #141413;
-  border: 3px solid var(--paper);
-  box-shadow: 0 12px 30px rgba(20, 20, 19, 0.18), 0 2px 8px rgba(20, 20, 19, 0.08);
+  top: 0;
+  left: 0;
+  bottom: 0;
+  width: min(35%, clamp(200px, 30%, 420px));
+  max-width: 35%;
+  background: transparent;
+  border: none;
+  box-shadow: none;
   overflow: hidden;
   opacity: 0;
   visibility: hidden;
-  transform: translateX(calc(-100% - 28px));
+  transform: translateX(-100%);
   transition:
     transform 360ms cubic-bezier(0.22, 1, 0.36, 1),
     opacity 240ms ease,
@@ -656,6 +655,34 @@ html, body {
   touch-action: none;
   user-select: none;
   -webkit-user-select: none;
+  mask-image: linear-gradient(
+    to right,
+    #000 0%,
+    #000 54%,
+    rgba(0, 0, 0, 0.92) 62%,
+    rgba(0, 0, 0, 0.72) 71%,
+    rgba(0, 0, 0, 0.42) 81%,
+    rgba(0, 0, 0, 0.14) 91%,
+    transparent 100%
+  );
+}
+
+/* Soft bottom scrim inside the masked stage so it dissolves in lockstep with the photo */
+.photo-stage::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 92px;
+  background: linear-gradient(
+    to top,
+    rgba(20, 20, 19, 0.74) 0%,
+    rgba(20, 20, 19, 0.32) 58%,
+    rgba(20, 20, 19, 0) 100%
+  );
+  pointer-events: none;
+  z-index: 2;
 }
 
 .photo-stage.is-dragging {
@@ -685,8 +712,8 @@ html, body {
 
 .photo-close-btn {
   position: absolute;
-  top: 10px;
-  right: 10px;
+  top: 14px;
+  left: 14px;
   z-index: 4;
   width: 24px;
   height: 24px;
@@ -709,17 +736,18 @@ html, body {
   border-color: #F4F3EC;
 }
 
+/* Kept outside the masked stage and constrained to the opaque left zone so links stay crisp */
 .photo-caption {
   position: absolute;
   left: 0;
-  right: 0;
   bottom: 0;
+  width: 64%;
   z-index: 3;
-  padding: 26px 11px 10px 11px;
-  background: linear-gradient(to top, rgba(20, 20, 19, 0.78) 0%, rgba(20, 20, 19, 0.35) 62%, rgba(20, 20, 19, 0) 100%);
-  color: rgba(244, 243, 236, 0.86);
+  padding: 0 10px 10px 12px;
+  color: rgba(244, 243, 236, 0.9);
   font-size: 10.5px;
   line-height: 1.35;
+  text-shadow: 0 1px 2px rgba(20, 20, 19, 0.45);
   pointer-events: none;
 }
 
@@ -728,7 +756,7 @@ html, body {
   letter-spacing: 0.08em;
   text-transform: uppercase;
   font-size: 9.5px;
-  color: rgba(244, 243, 236, 0.75);
+  color: rgba(244, 243, 236, 0.78);
   margin-bottom: 3px;
   transition: opacity 240ms ease;
 }
@@ -739,9 +767,9 @@ html, body {
 
 .photo-credit-link {
   pointer-events: auto;
-  color: rgba(244, 243, 236, 0.78) !important;
+  color: rgba(244, 243, 236, 0.86) !important;
   text-decoration: none;
-  border-bottom: 1px solid rgba(244, 243, 236, 0.35);
+  border-bottom: 1px solid rgba(244, 243, 236, 0.42);
   transition: color 140ms ease, border-color 140ms ease;
 }
 
@@ -1763,7 +1791,7 @@ $(document).on('click', '.index-row', function(e) {
   }
 });
 
-// Sliding 15% bird photo aperture: oversized crop + clamped pointer click-and-drag pan
+// Sliding flush bird photo aperture: oversized crop + clamped pointer click-and-drag pan
 (function() {
   function initPhotoAperture(root) {
     var aperture = root.querySelector('.photo-aperture');
@@ -1798,15 +1826,16 @@ $(document).on('click', '.index-row', function(e) {
       state.portalW = rect.width;
       state.portalH = rect.height;
 
-      // Make image generously larger than the narrow 15% aperture (intimate, almost-abstract crop)
-      var scale = Math.max((state.portalH * 1.12) / natH, (state.portalW * 2.45) / natW);
+      // Keep the photo generously larger than the aperture for smooth click-and-drag panning
+      var scale = Math.max((state.portalH * 1.12) / natH, (state.portalW * 1.55) / natW);
       state.drawW = natW * scale;
       state.drawH = natH * scale;
       img.style.width = state.drawW.toFixed(1) + 'px';
       img.style.height = state.drawH.toFixed(1) + 'px';
 
       if (center) {
-        state.tx = -(state.drawW - state.portalW) / 2;
+        // Center the subject in the crisp left portion before the right-edge fade begins
+        state.tx = -(state.drawW / 2 - state.portalW * 0.42);
         state.ty = -(state.drawH - state.portalH) / 2;
       }
       applyTransform();
@@ -2526,7 +2555,7 @@ server <- function(input, output, session) {
     )
   })
 
-  # Sliding 15% vertical specimen photo aperture on the left edge of the map
+  # Sliding flush vertical specimen photo aperture on the left edge of the map
   output$photo_panel <- renderUI({
     photo <- rv$species_photo
     sp <- rv$confirmed_species
@@ -2563,12 +2592,12 @@ server <- function(input, output, session) {
             alt = paste(sp$common_name, "photograph"),
             class = "photo-pan-img",
             draggable = "false"
-          ),
-          div(
-            class = "photo-caption",
-            span(class = "photo-drag-hint", "Drag to inspect"),
-            credit_el
           )
+        ),
+        div(
+          class = "photo-caption",
+          span(class = "photo-drag-hint", "Drag to inspect"),
+          credit_el
         )
       ),
       tags$button(

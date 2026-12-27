@@ -68,7 +68,7 @@ Run the test suite after every change. Tests mock all HTTP requests via `httr2::
 
 - Enter in `#bird_query` clicks `#search_btn`.
 - Clicking `.index-row` (outside `<a>` links) sends `Shiny.setInputValue('index_row_click', { sub_id, nonce })` and smooth-scrolls to `#mapStage`.
-- A `shiny:value` listener on `photo_panel` initializes the sliding 15% specimen photo aperture on the left edge of the map (clamped pointer drag-to-pan, double-click to recenter, hide/reopen toggle).
+- A `shiny:value` listener on `photo_panel` initializes the sliding flush borderless specimen photo aperture on the left edge of the map (capped at 35% map width with a right-edge transparency mask, clamped pointer drag-to-pan, double-click to recenter, hide/reopen toggle).
 
 ## Design & Styling Conventions
 

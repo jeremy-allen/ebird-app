@@ -42,23 +42,40 @@ test_that("UI renders all expected interactive inputs and Shiny outputs", {
   expect_match(xml2::xml_attr(photo_node, "class"), "photo-rail-clip")
 })
 
-test_that("photo aperture floats inside map frame with paper border and reopen tab stays hidden in place", {
+test_that("map stage is edge-to-edge and photo aperture sits flush without container chrome, fades right, and stays within 35% width", {
   app_env <- load_app_env()
   css <- app_env$APP_CSS
+
+  # Map stage spans edge-to-edge with zero outer padding
+  map_stage_block <- regmatches(css, regexpr("\\.map-stage\\s*\\{[^}]*\\}", css))
+  expect_match(map_stage_block, "padding:\\s*0;")
 
   # Clip container enforces clip-path alongside overflow: hidden
   rail_block <- regmatches(css, regexpr("\\.photo-rail-clip\\s*\\{[^}]*\\}", css))
   expect_match(rail_block, "overflow:\\s*hidden;")
   expect_match(rail_block, "clip-path:\\s*inset\\(0\\);")
 
-  # Floating aperture has top/left/bottom inset and uses site paper color for border
+  # Borderless flush aperture matches map top/left/bottom, caps width at 35%, and removes box chrome
   aperture_block <- regmatches(css, regexpr("\\.photo-aperture\\s*\\{[^}]*\\}", css))
-  expect_match(aperture_block, "top:\\s*14px;")
-  expect_match(aperture_block, "left:\\s*14px;")
-  expect_match(aperture_block, "bottom:\\s*14px;")
-  expect_match(aperture_block, "border:\\s*3px solid var\\(--paper\\);")
+  expect_match(aperture_block, "top:\\s*0;")
+  expect_match(aperture_block, "left:\\s*0;")
+  expect_match(aperture_block, "bottom:\\s*0;")
+  expect_match(aperture_block, "max-width:\\s*35%;")
+  expect_match(aperture_block, "background:\\s*transparent;")
+  expect_match(aperture_block, "border:\\s*none;")
+  expect_match(aperture_block, "box-shadow:\\s*none;")
   expect_match(aperture_block, "visibility:\\s*hidden;")
   expect_match(aperture_block, "opacity:\\s*0;")
+
+  # Photo stage applies a CSS mask gradient to dissolve the right edge to transparency
+  stage_block <- regmatches(css, regexpr("\\.photo-stage\\s*\\{[^}]*\\}", css))
+  expect_match(stage_block, "mask-image:\\s*linear-gradient\\(")
+  expect_match(stage_block, "to right")
+  expect_match(stage_block, "transparent\\s+100%")
+
+  # Close button stays anchored on the solid left side (not floating in the faded right zone)
+  close_block <- regmatches(css, regexpr("\\.photo-close-btn\\s*\\{[^}]*\\}", css))
+  expect_match(close_block, "left:\\s*14px;")
 
   # Reopen button is hidden in place inside the map frame (never parked off-screen to the left)
   reopen_block <- regmatches(css, regexpr("\\.photo-reopen-tab\\s*\\{[^}]*\\}", css))
