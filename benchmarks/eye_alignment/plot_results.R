@@ -167,7 +167,8 @@ p <- ggplot(df, aes(x = total_sec, y = common_name, color = method_label)) +
       paste0(
         "%d birds x %d uncached trials each  |  Overall median: %.2fs (Decision) vs. %.2fs (Generative)  |  %.1fx faster\n",
         "We divide each photo into 10 left-to-right strips and 10 top-to-bottom strips. In one request with zero text output,\n",
-        "the decision model scores each strip on the chance it contains the bird's eye."
+        "the decision model scores each strip on the chance it contains the bird's eye, enabling us to know where the eye is\n",
+        "and center it in the image frame."
       ),
       n_birds, n_trials, med_dec, med_orig, speedup
     ),
@@ -185,7 +186,7 @@ p <- ggplot(df, aes(x = total_sec, y = common_name, color = method_label)) +
     plot.margin           = margin(18, 22, 16, 18),
     plot.title.position   = "plot",
     plot.title            = element_text(color = col_ink, face = "bold", size = 15, margin = margin(b = 5)),
-    plot.subtitle         = element_text(color = col_muted, size = 10, lineheight = 1.32, margin = margin(b = 14)),
+    plot.subtitle         = element_text(color = col_muted, size = 9.8, lineheight = 1.32, margin = margin(b = 14)),
     axis.text.y           = element_text(color = col_ink, face = "bold", size = 10.5),
     axis.text.x           = element_text(color = col_muted, size = 9.5),
     axis.title.x          = element_text(color = col_ink, size = 10, margin = margin(t = 10)),
@@ -197,5 +198,5 @@ p <- ggplot(df, aes(x = total_sec, y = common_name, color = method_label)) +
   )
 
 png_path <- file.path(out_dir, "eye_alignment_speed.png")
-ggsave(png_path, plot = p, width = 10.5, height = 5.9, dpi = 300, bg = col_paper)
+ggsave(png_path, plot = p, width = 10.5, height = 6.0, dpi = 300, bg = col_paper)
 cat("Saved ggplot2 chart to", png_path, "\n")
