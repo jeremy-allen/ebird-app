@@ -50,6 +50,11 @@ test_that("UI renders all expected interactive inputs and Shiny outputs", {
   expect_equal(length(ctrl_lines), 2L)
   expect_false(inherits(xml2::xml_find_first(ctrl_lines[[2]], ".//*[@id='days']"), "xml_missing"))
   expect_false(inherits(xml2::xml_find_first(ctrl_lines[[2]], ".//*[@id='public_only']"), "xml_missing"))
+
+  # Default lookback window is 7 days for faster initial loads
+  checked_days <- xml2::xml_find_all(doc, "//*[@id='days']//input[@type='radio' and @checked]")
+  expect_equal(length(checked_days), 1L)
+  expect_equal(xml2::xml_attr(checked_days[[1]], "value"), "7")
 })
 
 test_that("map stage is edge-to-edge and photo aperture sits flush without container chrome, fades right, and stays within 40% width", {
@@ -200,6 +205,12 @@ test_that("Hermit Thrush logo precedes site title in topbar and powers creative 
   doc <- xml2::read_html(paste0("<html><body>", as.character(rendered$html), "</body></html>"))
 
   expect_true(file.exists(file.path(APP_ROOT, "www", "atlas-bird.png")))
+  sm_webp <- file.path(APP_ROOT, "www", "atlas-bird-sm.webp")
+  lg_webp <- file.path(APP_ROOT, "www", "atlas-bird.webp")
+  expect_true(file.exists(sm_webp))
+  expect_true(file.exists(lg_webp))
+  expect_lt(file.info(sm_webp)$size, 15 * 1024)
+  expect_lt(file.info(lg_webp)$size, 100 * 1024)
 
   # Topbar brand lockup places the logo image directly before the eBird Atlas wordmark
   brand <- xml2::xml_find_first(doc, "//header[contains(@class, 'atlas-topbar')]//*[contains(@class, 'atlas-brand')]")
@@ -207,11 +218,13 @@ test_that("Hermit Thrush logo precedes site title in topbar and powers creative 
   brand_children <- xml2::xml_children(brand)
   expect_equal(xml2::xml_name(brand_children[[1]]), "img")
   expect_equal(xml2::xml_attr(brand_children[[1]], "src"), "atlas-bird.png")
+  expect_match(xml2::xml_attr(brand_children[[1]], "srcset"), "atlas-bird-sm\\.webp 108w")
+  expect_equal(xml2::xml_attr(brand_children[[1]], "sizes"), "27px")
   expect_equal(xml2::xml_attr(brand_children[[1]], "alt"), "Hermit Thrush emblem")
   expect_match(xml2::xml_attr(brand_children[[2]], "class"), "atlas-wordmark")
   expect_equal(xml2::xml_text(brand_children[[2]]), "eBird Atlas")
 
-  # Info dialog reuses atlas-bird.png across the hero triptych slits and footer peek
+  # Info dialog reuses atlas-bird.png + WebP srcset across the hero triptych slits and footer peek
   dlg <- xml2::xml_find_first(doc, "//dialog[@id='info_dialog']")
   slit_imgs <- xml2::xml_find_all(dlg, ".//*[contains(@class, 'info-plate-slit')]//img[@src='atlas-bird.png']")
   expect_equal(length(slit_imgs), 3L)
@@ -221,6 +234,7 @@ test_that("Hermit Thrush logo precedes site title in topbar and powers creative 
 
   all_info_imgs <- xml2::xml_find_all(dlg, ".//img[@src='atlas-bird.png']")
   expect_equal(length(all_info_imgs), 4L)
+  expect_true(all(grepl("atlas-bird\\.webp 819w", xml2::xml_attr(all_info_imgs, "srcset"))))
   expect_true(all(xml2::xml_attr(all_info_imgs, "alt") == ""))
   expect_true(all(xml2::xml_attr(all_info_imgs, "loading") == "lazy"))
   expect_true(all(xml2::xml_attr(all_info_imgs, "fetchpriority") == "low"))

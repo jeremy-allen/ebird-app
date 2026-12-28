@@ -1988,6 +1988,26 @@ $(document).on('click', '.index-row', function(e) {
       }, 20);
     }
   });
+
+  if (window.Shiny && typeof Shiny.addCustomMessageHandler === 'function') {
+    Shiny.addCustomMessageHandler('preload_species_photo', function(msg) {
+      if (msg && msg.url) {
+        var pre = new Image();
+        pre.decoding = 'async';
+        pre.src = msg.url;
+      }
+    });
+  } else {
+    $(document).on('shiny:connected', function() {
+      Shiny.addCustomMessageHandler('preload_species_photo', function(msg) {
+        if (msg && msg.url) {
+          var pre = new Image();
+          pre.decoding = 'async';
+          pre.src = msg.url;
+        }
+      });
+    });
+  }
 })();
 
 // Report rendered map width so server-side fit_bounds/fly_to can pad cleanly around the 40% specimen photo
@@ -2078,6 +2098,8 @@ ui <- page_fluid(
         class = "atlas-brand",
         tags$img(
           src = "atlas-bird.png",
+          srcset = "atlas-bird-sm.webp 108w, atlas-bird.webp 819w",
+          sizes = "27px",
           alt = "Hermit Thrush emblem",
           class = "atlas-logo",
           width = 819,
@@ -2155,7 +2177,7 @@ ui <- page_fluid(
             "days",
             label = NULL,
             choices = DAY_WINDOW_CHOICES,
-            selected = "30",
+            selected = "7",
             inline = TRUE
           )
         ),
@@ -2236,14 +2258,17 @@ ui <- page_fluid(
 )
 
 server <- function(input, output, session) {
+  photo_req_seq <- 0L
+
   rv <- reactiveValues(
     candidates        = NULL,
     search_query      = NULL,
     confirmed_species = NULL,
     confirmed_regions = BASE_REGION,
-    confirmed_days    = 30L,
+    confirmed_days    = 7L,
     sightings         = NULL,
     species_photo     = NULL,
+    photo_pending     = FALSE,
     selected_report   = NULL,
     checklist_detail  = NULL,
     checklist_error   = NULL
@@ -2254,7 +2279,7 @@ server <- function(input, output, session) {
   })
 
   active_days <- reactive({
-    as.integer(input$days %||% 30L)
+    as.integer(input$days %||% 7L)
   })
 
   output$key_banner <- renderUI({
@@ -2406,7 +2431,8 @@ server <- function(input, output, session) {
   })
 
   # Shared loader for Georgia + any checked adjacent states (cached per region).
-  # Runs eBird region requests and iNaturalist photo lookup in parallel when the species changes.
+  # Runs eBird region requests and iNaturalist photo lookup in parallel when the species changes,
+  # flushes map markers immediately, and finalizes eye-alignment framing on a second flush.
   load_sightings_for_regions <- function(cand, regions, lookback_days) {
     region_labels <- paste(sub("^US-", "", regions), collapse = ", ")
     species_changed <- is.null(rv$confirmed_species) ||
@@ -2418,12 +2444,13 @@ server <- function(input, output, session) {
       {
         loaded <- tryCatch(
           fetch_sightings_and_photo(
-            species_code = cand$species_code,
-            sci_name     = cand$sci_name,
-            common_name  = cand$common_name,
-            regions      = regions,
-            days         = lookback_days,
-            fetch_photo  = species_changed
+            species_code         = cand$species_code,
+            sci_name             = cand$sci_name,
+            common_name          = cand$common_name,
+            regions              = regions,
+            days                 = lookback_days,
+            fetch_photo          = species_changed,
+            defer_photo_finalize = species_changed
           ),
           error = function(e) {
             showNotification(paste("eBird sightings error:", conditionMessage(e)), type = "error", duration = 8)
@@ -2444,7 +2471,55 @@ server <- function(input, output, session) {
       rv$checklist_error   <- NULL
 
       if (species_changed) {
-        rv$species_photo <- loaded$photo
+        photo_req_seq <<- photo_req_seq + 1L
+        req_id <- photo_req_seq
+
+        if (isTRUE(loaded$photo_ready)) {
+          rv$photo_pending <- FALSE
+          rv$species_photo <- loaded$photo
+        } else {
+          inat_hit <- loaded$pending_inat_hit
+          had_preview <- !is.null(inat_hit)
+          rv$species_photo <- NULL
+          rv$photo_pending <- had_preview
+
+          if (had_preview && nzchar(inat_hit$photo$url %||% "") && !inherits(session, "MockShinySession")) {
+            session$sendCustomMessage("preload_species_photo", list(url = inat_hit$photo$url))
+          }
+
+          finish_photo <- function() {
+            if (is.function(session$isClosed) && isTRUE(session$isClosed())) return()
+            resolved <- tryCatch(
+              resolve_species_photo_hit(inat_hit, cand$sci_name, cand$common_name),
+              error = function(e) NULL
+            )
+            if (!identical(req_id, photo_req_seq)) return()
+            rv$photo_pending <- FALSE
+            rv$species_photo <- resolved
+
+            if (!had_preview && !is.null(resolved)) {
+              pts <- isolate(filtered_sf())
+              if (!is.null(pts) && nrow(pts) > 0) {
+                pad <- map_fit_padding(has_photo = TRUE)
+                proxy <- maplibre_proxy("map")
+                if (nrow(pts) == 1) {
+                  proxy |> fly_to(center = c(pts$lng[1], pts$lat[1]), zoom = 11, padding = pad)
+                } else {
+                  proxy |> fit_bounds(pts, padding = pad, maxZoom = 12, animate = TRUE)
+                }
+              }
+            }
+          }
+
+          session$onFlushed(function() {
+            if (inherits(session, "MockShinySession")) {
+              finish_photo()
+              session$flushReact()
+            } else {
+              later::later(finish_photo, delay = 0)
+            }
+          }, once = TRUE)
+        }
       }
 
       if (nrow(df) == 0) {
@@ -2509,9 +2584,10 @@ server <- function(input, output, session) {
 
   # Asymmetric padding reserves the left ~36% for the specimen photo so plotted points
   # automatically center inside the clear right side of the map on any screen width.
-  map_fit_padding <- function(has_photo = !is.null(isolate(rv$species_photo))) {
+  map_fit_padding <- function(has_photo = !is.null(isolate(rv$species_photo)) || isTRUE(isolate(rv$photo_pending))) {
     raw_w <- tryCatch(
-      isolate(input$map_width) %||% isolate(session$clientData$output_map_width),
+      isolate(input$map_width) %||%
+        if (!inherits(session, "MockShinySession")) isolate(session$clientData$output_map_width) else NULL,
       error = function(e) NULL
     )
     map_w <- suppressWarnings(as.numeric(raw_w))
@@ -2829,4 +2905,12 @@ server <- function(input, output, session) {
   })
 }
 
-shinyApp(ui, server)
+shinyApp(
+  ui,
+  server,
+  onStart = function() {
+    if (!identical(Sys.getenv("TESTTHAT"), "true") && ebird_key_configured()) {
+      later::later(warm_taxonomy_cache, delay = 0.05)
+    }
+  }
+)

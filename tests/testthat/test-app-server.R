@@ -55,6 +55,8 @@ test_that("key_banner warns when EBIRD_KEY is missing and clears when set", {
 test_that("initial server state renders landing header, awaiting telemetry, and empty panels", {
   withr::local_envvar(EBIRD_KEY = "test-key")
   shiny::testServer(APP_ROOT, {
+    expect_equal(rv$confirmed_days, 7L)
+    expect_equal(active_days(), 7L)
     expect_match(output$specimen_header$html, "Georgia Bird Sightings")
     expect_match(output$specimen_header$html, "Brown-headed Nuthatch")
     expect_match(output$telemetry_left$html, "look up a species to plot sightings")
@@ -272,6 +274,44 @@ test_that("map_fit_padding reserves left space for the specimen photo and adapts
     expect_equal(pad_mobile$right, 28L)
     expect_equal(pad_mobile$top, 36L)
     expect_lt(pad_mobile$left + pad_mobile$right, 400L)
+
+    # Pending incoming photo also reserves left padding for the initial map bounds animation
+    rv$photo_pending <- TRUE
+    expect_equal(map_fit_padding()$left, 144L)
+    rv$photo_pending <- FALSE
+    expect_equal(map_fit_padding()$left, 28L)
+  })
+})
+
+test_that("two-stage deferred photo finalize resolves Wikipedia fallback after plotting sightings", {
+  clear_ebird_cache()
+  withr::local_envvar(EBIRD_KEY = "test-key", GEMINI_API_KEY = "test-gemini-key")
+  httr2::local_mocked_responses(function(req) {
+    if (grepl("inaturalist\\.org/v1/taxa", req$url)) {
+      return(json_response(list(results = list())))
+    }
+    if (grepl("en\\.wikipedia\\.org/api/rest_v1/page/summary/", req$url)) {
+      return(json_response(fixture_wikipedia_raw()))
+    }
+    build_offline_router()(req)
+  })
+
+  shiny::testServer(APP_ROOT, {
+    session$setInputs(
+      bird_query = "bnhnut",
+      adjacent_states = character(0),
+      days = "7",
+      public_only = FALSE,
+      index_filter = ""
+    )
+    session$setInputs(search_btn = 1L)
+    session$setInputs(confirm_btn = 1L)
+
+    expect_equal(nrow(rv$sightings), 3L)
+    expect_false(rv$photo_pending)
+    expect_equal(rv$species_photo$source, "Wikipedia")
+    expect_equal(rv$species_photo$focus_x, 0.38)
+    expect_equal(rv$species_photo$focus_y, 0.33)
   })
 })
 

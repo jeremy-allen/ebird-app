@@ -50,22 +50,46 @@ fetch_taxonomy <- function(force = FALSE) {
     family       = as.character(raw$familyComName %||% NA_character_),
     category     = as.character(raw$category %||% NA_character_)
   )
+  attr(tax, "search_index") <- list(
+    com_low    = tolower(tax$common_name),
+    sci_low    = tolower(tax$sci_name),
+    code_low   = tolower(tax$species_code),
+    com_nchar  = nchar(tax$common_name),
+    is_species = ifelse(tax$category == "species", 0L, 1L)
+  )
 
   assign("taxonomy", tax, envir = .ebird_cache)
   tax
+}
+
+# Pre-warm the worker-scoped taxonomy cache silently when EBIRD_KEY is configured.
+warm_taxonomy_cache <- function() {
+  if (!ebird_key_configured()) return(invisible(FALSE))
+  if (exists("taxonomy", envir = .ebird_cache, inherits = FALSE)) return(invisible(TRUE))
+  tryCatch({
+    fetch_taxonomy()
+    invisible(TRUE)
+  }, error = function(e) {
+    invisible(FALSE)
+  })
 }
 
 # Rank species matches by common name, species code, or scientific name.
 search_species <- function(query, taxonomy, max_results = 40) {
   q <- trimws(query)
   if (!nzchar(q)) {
-    return(taxonomy[0, ])
+    empty <- taxonomy[0, ]
+    attr(empty, "search_index") <- NULL
+    return(empty)
   }
 
-  q_low <- tolower(q)
-  com_low <- tolower(taxonomy$common_name)
-  sci_low <- tolower(taxonomy$sci_name)
-  code_low <- tolower(taxonomy$species_code)
+  idx <- attr(taxonomy, "search_index", exact = TRUE)
+  has_idx <- is.list(idx) && identical(length(idx$com_low), nrow(taxonomy))
+
+  q_low    <- tolower(q)
+  com_low  <- if (has_idx) idx$com_low  else tolower(taxonomy$common_name)
+  sci_low  <- if (has_idx) idx$sci_low  else tolower(taxonomy$sci_name)
+  code_low <- if (has_idx) idx$code_low else tolower(taxonomy$species_code)
 
   exact_code <- code_low == q_low
   exact_com  <- com_low == q_low
@@ -75,23 +99,30 @@ search_species <- function(query, taxonomy, max_results = 40) {
 
   matched <- exact_code | exact_com | starts_com | has_com | has_sci
   if (!any(matched)) {
-    return(taxonomy[0, ])
+    empty <- taxonomy[0, ]
+    attr(empty, "search_index") <- NULL
+    return(empty)
   }
 
-  out <- taxonomy[matched, , drop = FALSE]
-  out$.rank <- ifelse(
-    exact_com[matched] | exact_code[matched], 1L,
+  hit_idx <- which(matched)
+  rank_vec <- ifelse(
+    exact_com[hit_idx] | exact_code[hit_idx], 1L,
     ifelse(
-      starts_com[matched], 2L,
-      ifelse(has_com[matched], 3L, 4L)
+      starts_com[hit_idx], 2L,
+      ifelse(has_com[hit_idx], 3L, 4L)
     )
   )
-  out$.is_species <- ifelse(out$category == "species", 0L, 1L)
+  is_sp_vec <- if (has_idx) idx$is_species[hit_idx] else ifelse(taxonomy$category[hit_idx] == "species", 0L, 1L)
+  nchar_vec <- if (has_idx) idx$com_nchar[hit_idx]  else nchar(taxonomy$common_name[hit_idx])
 
-  out |>
-    arrange(.rank, .is_species, nchar(common_name), common_name) |>
-    select(-.rank, -.is_species) |>
-    slice_head(n = max_results)
+  ord <- order(rank_vec, is_sp_vec, nchar_vec, taxonomy$common_name[hit_idx])
+  if (length(ord) > max_results) {
+    ord <- ord[seq_len(max_results)]
+  }
+
+  out <- taxonomy[hit_idx[ord], , drop = FALSE]
+  attr(out, "search_index") <- NULL
+  out
 }
 
 # Parse eBird obsDt ("YYYY-MM-DD HH:MM" or "YYYY-MM-DD") safely.
@@ -373,7 +404,7 @@ build_report_card_html <- function(
 }
 
 # Fetch last `days` (1-30) of reports for one species in one region (10-min cache).
-fetch_recent_sightings <- function(species_code, region = "US-GA", days = 30, cache_ttl_sec = 600) {
+fetch_recent_sightings <- function(species_code, region = "US-GA", days = 7, cache_ttl_sec = 600) {
   days <- max(1L, min(30L, as.integer(days)))
   region <- trimws(toupper(region))
 
@@ -395,7 +426,7 @@ fetch_recent_sightings <- function(species_code, region = "US-GA", days = 30, ca
 }
 
 # Fetch and combine reports across one or more eBird regions in parallel (10-min cache per region).
-fetch_multi_region_sightings <- function(species_code, regions = "US-GA", days = 30, cache_ttl_sec = 600) {
+fetch_multi_region_sightings <- function(species_code, regions = "US-GA", days = 7, cache_ttl_sec = 600) {
   days <- max(1L, min(30L, as.integer(days)))
   regions <- unique(trimws(toupper(regions)))
   regions <- regions[nzchar(regions)]
@@ -906,6 +937,25 @@ detect_bird_eye <- function(image_url, common_name = NULL) {
   photo
 }
 
+# Finalize a species photo from a pre-fetched iNaturalist hit (or fall back to Wikipedia)
+# and attach optional Gemini eye focus coordinates.
+resolve_species_photo_hit <- function(inat_hit, sci_name, common_name = NULL) {
+  sci <- trimws(as.character(sci_name %||% ""))
+  if (!nzchar(sci)) return(NULL)
+
+  cache_key <- paste0("photo_", tolower(sci))
+  if (exists(cache_key, envir = .ebird_cache, inherits = FALSE)) {
+    return(get(cache_key, envir = .ebird_cache, inherits = FALSE))
+  }
+
+  hit <- inat_hit
+  if (is.null(hit)) {
+    hit <- .fetch_wikipedia_photo(sci, common_name = common_name)
+  }
+
+  .finalize_species_photo(hit, sci, common_name = common_name)
+}
+
 # Fetch a high-res species photograph via iNaturalist API v1 (with Wikipedia REST API fallback).
 # eBird API v2 and Birds of the World do not expose public photo endpoints, so we match
 # on the bird's scientific name from eBird's taxonomy (no extra API key required).
@@ -927,24 +977,24 @@ fetch_species_photo <- function(sci_name, common_name = NULL) {
     .parse_inat_taxa_raw(resp, sci)
   }, error = function(e) NULL)
 
-  # 2. Fallback: Wikipedia REST API summary endpoint
-  if (is.null(hit)) {
-    hit <- .fetch_wikipedia_photo(sci, common_name = common_name)
-  }
-
-  .finalize_species_photo(hit, sci, common_name = common_name)
+  # 2. Fallback: Wikipedia REST API summary endpoint + eye framing
+  resolve_species_photo_hit(hit, sci, common_name = common_name)
 }
 
 # Fetch multi-region sightings and (when requested & uncached) the species photo in parallel
 # so iNaturalist lookup overlaps completely with the eBird sightings request.
+# When `defer_photo_finalize = TRUE`, returns sightings and `pending_inat_hit` immediately
+# without waiting on Wikipedia fallback or Gemini eye alignment so the caller can plot map
+# markers first and finalize the photo on a second flush.
 fetch_sightings_and_photo <- function(
   species_code,
   sci_name,
   common_name = NULL,
   regions = "US-GA",
-  days = 30,
+  days = 7,
   fetch_photo = TRUE,
-  cache_ttl_sec = 600
+  cache_ttl_sec = 600,
+  defer_photo_finalize = FALSE
 ) {
   days <- max(1L, min(30L, as.integer(days)))
   regions <- unique(trimws(toupper(regions)))
@@ -1024,20 +1074,28 @@ fetch_sightings_and_photo <- function(
     distinct(sub_id, loc_id, .keep_all = TRUE) |>
     arrange(desc(obs_date), desc(coalesce(how_many, 0L)))
 
+  photo_ready <- TRUE
+  pending_inat_hit <- NULL
   if (isTRUE(fetch_photo) && !photo_cached && nzchar(sci)) {
-    hit <- NULL
     if (!is.null(inat_resp) && !inherits(inat_resp, "error")) {
-      hit <- tryCatch(
+      pending_inat_hit <- tryCatch(
         .parse_inat_taxa_raw(resp_body_json(inat_resp, simplifyVector = FALSE), sci),
         error = function(e) NULL
       )
     }
-    if (is.null(hit)) {
-      hit <- .fetch_wikipedia_photo(sci, common_name = common_name)
+    if (isTRUE(defer_photo_finalize)) {
+      photo_ready <- FALSE
+    } else {
+      photo <- resolve_species_photo_hit(pending_inat_hit, sci, common_name = common_name)
+      pending_inat_hit <- NULL
     }
-    photo <- .finalize_species_photo(hit, sci, common_name = common_name)
   }
 
-  list(sightings = sightings, photo = photo)
+  list(
+    sightings        = sightings,
+    photo            = photo,
+    photo_ready      = photo_ready,
+    pending_inat_hit = pending_inat_hit
+  )
 }
 

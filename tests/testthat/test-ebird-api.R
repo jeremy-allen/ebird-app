@@ -39,10 +39,47 @@ test_that("fetch_taxonomy() normalizes eBird taxonomy and caches for worker life
   expect_s3_class(tax1, "tbl_df")
   expect_equal(names(tax1), c("species_code", "common_name", "sci_name", "order", "family", "category"))
   expect_equal(nrow(tax1), 5L)
+  expect_type(attr(tax1, "search_index", exact = TRUE), "list")
+
+  # search_species() uses precomputed search_index and strips it from returned candidates
+  cands <- search_species("nuthatch", tax1)
+  expect_equal(nrow(cands), 4L)
+  expect_null(attr(cands, "search_index", exact = TRUE))
+  expect_null(attr(search_species("", tax1), "search_index", exact = TRUE))
+  expect_null(attr(search_species("no-such-species", tax1), "search_index", exact = TRUE))
 
   tax3 <- fetch_taxonomy(force = TRUE)
   expect_equal(calls, 2L)
   expect_equal(nrow(tax3), 5L)
+})
+
+test_that("warm_taxonomy_cache() skips without key, warms once when configured, and swallows errors", {
+  clear_ebird_cache()
+  calls <- 0L
+  httr2::local_mocked_responses(function(req) {
+    calls <<- calls + 1L
+    json_response(fixture_taxonomy_raw())
+  })
+
+  withr::local_envvar(EBIRD_KEY = "")
+  expect_false(warm_taxonomy_cache())
+  expect_equal(calls, 0L)
+
+  withr::local_envvar(EBIRD_KEY = "test-key")
+  expect_true(warm_taxonomy_cache())
+  expect_equal(calls, 1L)
+  expect_true(exists("taxonomy", envir = .ebird_cache, inherits = FALSE))
+
+  # Repeat call is a no-op cache hit
+  expect_true(warm_taxonomy_cache())
+  expect_equal(calls, 1L)
+
+  # Upstream errors return FALSE silently without throwing
+  clear_ebird_cache()
+  httr2::local_mocked_responses(function(req) {
+    httr2::response(status_code = 503L, body = charToRaw("unavailable"))
+  })
+  expect_false(warm_taxonomy_cache())
 })
 
 test_that("search_species() ranks exact, prefix, substring, scientific matches and prioritizes species", {
@@ -511,7 +548,50 @@ test_that("fetch_sightings_and_photo() fetches sightings and species photo toget
     fetch_photo  = TRUE
   )
   expect_equal(nrow(res2$sightings), 4L)
+  expect_true(res2$photo_ready)
   expect_identical(res2$photo, res1$photo)
   expect_equal(hits, list(ga = 1L, nc = 1L, inat = 1L, decisions = 1L))
+
+  # Deferred two-phase flow returns sightings immediately before calling Gemini Decisions,
+  # then resolve_species_photo_hit() finalizes eye coordinates and caches the photo
+  clear_ebird_cache()
+  hits <- list(ga = 0L, nc = 0L, inat = 0L, decisions = 0L)
+  phase1 <- fetch_sightings_and_photo(
+    species_code         = "bnhnut",
+    sci_name             = "Sitta pusilla",
+    common_name          = "Brown-headed Nuthatch",
+    regions              = "US-GA",
+    days                 = 7L,
+    fetch_photo          = TRUE,
+    defer_photo_finalize = TRUE
+  )
+  expect_equal(nrow(phase1$sightings), 3L)
+  expect_false(phase1$photo_ready)
+  expect_null(phase1$photo)
+  expect_equal(phase1$pending_inat_hit$photo$source, "iNaturalist")
+  expect_equal(hits$decisions, 0L)
+
+  phase2_photo <- resolve_species_photo_hit(
+    phase1$pending_inat_hit,
+    sci_name    = "Sitta pusilla",
+    common_name = "Brown-headed Nuthatch"
+  )
+  expect_equal(hits$decisions, 1L)
+  expect_equal(phase2_photo$focus_x, 0.38)
+  expect_equal(phase2_photo$focus_y, 0.33)
+
+  # Subsequent deferred call finds finalized photo already in .ebird_cache (photo_ready = TRUE)
+  cached_phase <- fetch_sightings_and_photo(
+    species_code         = "bnhnut",
+    sci_name             = "Sitta pusilla",
+    common_name          = "Brown-headed Nuthatch",
+    regions              = "US-GA",
+    days                 = 7L,
+    fetch_photo          = TRUE,
+    defer_photo_finalize = TRUE
+  )
+  expect_true(cached_phase$photo_ready)
+  expect_identical(cached_phase$photo, phase2_photo)
+  expect_equal(hits$decisions, 1L)
 })
 

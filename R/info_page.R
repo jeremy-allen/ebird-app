@@ -177,6 +177,8 @@ build_info_dialog <- function() {
                 class = "info-plate-slit info-plate-slit-1",
                 tags$img(
                   src = "atlas-bird.png",
+                  srcset = "atlas-bird-sm.webp 108w, atlas-bird.webp 819w",
+                  sizes = "360px",
                   alt = "",
                   class = "info-plate-img",
                   width = 819,
@@ -191,6 +193,8 @@ build_info_dialog <- function() {
                 class = "info-plate-slit info-plate-slit-2",
                 tags$img(
                   src = "atlas-bird.png",
+                  srcset = "atlas-bird-sm.webp 108w, atlas-bird.webp 819w",
+                  sizes = "360px",
                   alt = "",
                   class = "info-plate-img",
                   width = 819,
@@ -205,6 +209,8 @@ build_info_dialog <- function() {
                 class = "info-plate-slit info-plate-slit-3",
                 tags$img(
                   src = "atlas-bird.png",
+                  srcset = "atlas-bird-sm.webp 108w, atlas-bird.webp 819w",
+                  sizes = "360px",
                   alt = "",
                   class = "info-plate-img",
                   width = 819,
@@ -390,6 +396,8 @@ build_info_dialog <- function() {
           `aria-hidden` = "true",
           tags$img(
             src = "atlas-bird.png",
+            srcset = "atlas-bird-sm.webp 108w, atlas-bird.webp 819w",
+            sizes = "196px",
             alt = "",
             class = "info-footer-peek-img",
             width = 819,
