@@ -1668,6 +1668,18 @@ dialog.info-page::backdrop {
   color: var(--ink-muted);
 }
 
+.info-bench-figure {
+  margin: 20px 0 0 0;
+  border: 1px solid var(--rule);
+  background: var(--paper);
+}
+
+.info-bench-img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
 .info-link-row {
   display: flex;
   flex-wrap: wrap;

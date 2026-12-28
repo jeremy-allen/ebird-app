@@ -273,6 +273,18 @@ build_info_dialog <- function() {
             tags$p(
               class = "info-copy",
               "The app asks the decision model three questions in one request: whether the bird's eye is visible, which of ten horizontal bands contains the eye, and which of ten vertical bands contains the eye. The model returns a probability for each band with zero generated text. A weighted average of those band scores gives the eye position. Skipping text generation makes this step fast, and checking each photo on demand removes the need for a preset list of birds."
+            ),
+            tags$figure(
+              class = "info-bench-figure",
+              tags$img(
+                src = "eye_alignment_speed.png",
+                alt = "Benchmark chart comparing bird eye alignment latency across six birds: Gemini Decision 2 has a median latency of 0.38 seconds versus 2.33 seconds for the generative Gemini Helium model.",
+                class = "info-bench-img",
+                width = 3150,
+                height = 1710,
+                loading = "lazy",
+                decoding = "async"
+              )
             )
           )
         ),

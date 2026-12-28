@@ -156,6 +156,12 @@ test_that("Info page dialog credits eBird citizen science, Gemini 4 Neon in Anti
   expect_match(dlg_text, "Antigravity", fixed = TRUE)
   expect_match(dlg_text, "Posit Connect Cloud", fixed = TRUE)
 
+  # Photo Framing section embeds the eye-alignment benchmark chart
+  expect_true(file.exists(file.path(APP_ROOT, "www", "eye_alignment_speed.png")))
+  bench_img <- xml2::xml_find_first(dlg, ".//img[@src='eye_alignment_speed.png']")
+  expect_false(inherits(bench_img, "xml_missing"))
+  expect_true(nzchar(xml2::xml_attr(bench_img, "alt")))
+
   # Key eBird, hosting, and partner links are present with safe external attributes
   links <- xml2::xml_find_all(dlg, ".//a")
   hrefs <- xml2::xml_attr(links, "href")
