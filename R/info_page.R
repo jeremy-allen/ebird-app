@@ -281,7 +281,7 @@ build_info_dialog <- function() {
                 alt = "Benchmark chart comparing bird eye alignment latency across six birds: Gemini Decision 2 has a median latency of 0.38 seconds versus 2.33 seconds for the generative Gemini Helium model.",
                 class = "info-bench-img",
                 width = 3150,
-                height = 1710,
+                height = 1770,
                 loading = "lazy",
                 decoding = "async"
               )
